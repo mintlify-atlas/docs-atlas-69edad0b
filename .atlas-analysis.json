@@ -1,0 +1,133 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "Geo SDK",
+  "projectDescription": "TypeScript SDK for building web3 applications on The Graph's Knowledge Graph protocol",
+  "theme": "palm",
+  "primaryColor": "#b926bb",
+  "lightColor": "#1a1230",
+  "darkColor": "#d5afdd",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/spaces",
+              "concepts/entities",
+              "concepts/properties",
+              "concepts/types",
+              "concepts/relations",
+              "concepts/ops-and-edits"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/creating-data",
+              "guides/publishing-edits",
+              "guides/personal-spaces",
+              "guides/dao-spaces",
+              "guides/smart-accounts",
+              "guides/typed-values"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core Modules",
+            "pages": [
+              "api/id",
+              "api/graph",
+              "api/ipfs"
+            ]
+          },
+          {
+            "group": "Spaces",
+            "pages": [
+              "api/personal-space",
+              "api/dao-space"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/base58",
+              "api/id-utils",
+              "api/encoding",
+              "api/rank",
+              "api/position"
+            ]
+          },
+          {
+            "group": "Wallet & Accounts",
+            "pages": [
+              "api/smart-wallet",
+              "api/account"
+            ]
+          },
+          {
+            "group": "Types & Constants",
+            "pages": [
+              "api/types",
+              "api/contracts",
+              "api/abis"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Create and manage entities, properties, types, and relations in The Graph",
+    "Publish edits to IPFS with automatic encoding to GRC-20 v2 binary format",
+    "Personal and DAO space management with governance support",
+    "Smart account integration with Pimlico paymaster for gasless transactions",
+    "Type-safe TypeScript API with comprehensive typed values support"
+  ],
+  "publicApiSurface": [
+    "Id.generate()",
+    "Graph.createEntity()",
+    "Graph.createProperty()",
+    "Graph.createType()",
+    "Graph.createRelation()",
+    "Graph.createImage()",
+    "Graph.updateEntity()",
+    "Graph.updateRelation()",
+    "Graph.deleteEntity()",
+    "Graph.deleteRelation()",
+    "Ipfs.publishEdit()",
+    "Ipfs.uploadImage()",
+    "Ipfs.uploadCSV()",
+    "personalSpace.createSpace()",
+    "personalSpace.hasSpace()",
+    "personalSpace.publishEdit()",
+    "daoSpace.createSpace()",
+    "daoSpace.proposeEdit()",
+    "daoSpace.proposeAddMember()",
+    "daoSpace.proposeRemoveMember()",
+    "daoSpace.proposeRequestMembership()",
+    "daoSpace.voteProposal()",
+    "getSmartAccountWalletClient()",
+    "getWalletClient()",
+    "Base58.encode()",
+    "Base58.decode()",
+    "IdUtils.assertValid()",
+    "IdUtils.fromBytes()",
+    "IdUtils.toGrcId()",
+    "Rank.generate()",
+    "Position.generate()"
+  ]
+}
