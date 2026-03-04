@@ -1,122 +1,110 @@
 {
   "$schema": "https://mintlify.com/docs.json",
-  "theme": "mint",
-  "name": "Mint Starter Kit",
+  "name": "Geo SDK",
+  "theme": "palm",
   "colors": {
-    "primary": "#16A34A",
-    "light": "#07C983",
-    "dark": "#15803D"
+    "primary": "#b926bb",
+    "light": "#1a1230",
+    "dark": "#d5afdd"
   },
-  "favicon": "/favicon.svg",
+  "favicon": "https://media.brand.dev/aaa123b2-d99e-46b2-a9d2-9a09423573d4.png",
+  "logo": {
+    "light": "https://media.brand.dev/aaa123b2-d99e-46b2-a9d2-9a09423573d4.png",
+    "dark": "https://media.brand.dev/aaa123b2-d99e-46b2-a9d2-9a09423573d4.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "github",
+      "href": "https://github.com/geobrowser/geo-sdk"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/geobrowser/geo-sdk"
+    }
+  },
   "navigation": {
     "tabs": [
       {
-        "tab": "Guides",
+        "tab": "Documentation",
         "groups": [
           {
-            "group": "Getting started",
+            "group": "Get Started",
             "pages": [
-              "index",
-              "quickstart",
-              "development"
+              "introduction",
+              "installation",
+              "quickstart"
             ]
           },
           {
-            "group": "Customization",
+            "group": "Core Concepts",
             "pages": [
-              "essentials/settings",
-              "essentials/navigation"
+              "concepts/spaces",
+              "concepts/entities",
+              "concepts/properties",
+              "concepts/types",
+              "concepts/relations",
+              "concepts/ops-and-edits"
             ]
           },
           {
-            "group": "Writing content",
+            "group": "Guides",
             "pages": [
-              "essentials/markdown",
-              "essentials/code",
-              "essentials/images",
-              "essentials/reusable-snippets"
-            ]
-          },
-          {
-            "group": "AI tools",
-            "pages": [
-              "ai-tools/cursor",
-              "ai-tools/claude-code",
-              "ai-tools/windsurf"
+              "guides/creating-data",
+              "guides/publishing-edits",
+              "guides/personal-spaces",
+              "guides/dao-spaces",
+              "guides/smart-accounts",
+              "guides/typed-values"
             ]
           }
         ]
       },
       {
-        "tab": "API reference",
+        "tab": "API Reference",
         "groups": [
           {
-            "group": "API documentation",
+            "group": "Core Modules",
             "pages": [
-              "api-reference/introduction"
+              "api/id",
+              "api/graph",
+              "api/ipfs"
             ]
           },
           {
-            "group": "Endpoint examples",
+            "group": "Spaces",
             "pages": [
-              "api-reference/endpoint/get",
-              "api-reference/endpoint/create",
-              "api-reference/endpoint/delete",
-              "api-reference/endpoint/webhook"
+              "api/personal-space",
+              "api/dao-space"
+            ]
+          },
+          {
+            "group": "Utilities",
+            "pages": [
+              "api/base58",
+              "api/id-utils",
+              "api/encoding",
+              "api/rank",
+              "api/position"
+            ]
+          },
+          {
+            "group": "Wallet & Accounts",
+            "pages": [
+              "api/smart-wallet",
+              "api/account"
+            ]
+          },
+          {
+            "group": "Types & Constants",
+            "pages": [
+              "api/types",
+              "api/contracts",
+              "api/abis"
             ]
           }
         ]
       }
-    ],
-    "global": {
-      "anchors": [
-        {
-          "anchor": "Documentation",
-          "href": "https://mintlify.com/docs",
-          "icon": "book-open-cover"
-        },
-        {
-          "anchor": "Blog",
-          "href": "https://mintlify.com/blog",
-          "icon": "newspaper"
-        }
-      ]
-    }
-  },
-  "logo": {
-    "light": "/logo/light.svg",
-    "dark": "/logo/dark.svg"
-  },
-  "navbar": {
-    "links": [
-      {
-        "label": "Support",
-        "href": "mailto:hi@mintlify.com"
-      }
-    ],
-    "primary": {
-      "type": "button",
-      "label": "Dashboard",
-      "href": "https://dashboard.mintlify.com"
-    }
-  },
-  "contextual": {
-    "options": [
-     "copy",
-     "view",
-     "chatgpt",
-     "claude",
-     "perplexity",
-     "mcp",
-     "cursor",
-     "vscode"
-   ]
-  },
-  "footer": {
-    "socials": {
-      "x": "https://x.com/mintlify",
-      "github": "https://github.com/mintlify",
-      "linkedin": "https://linkedin.com/company/mintlify"
-    }
+    ]
   }
 }

@@ -1,0 +1,380 @@
+---
+title: Smart accounts
+description: Using smart accounts with Pimlico paymaster for gas sponsorship
+---
+
+## Overview
+
+The Geo SDK supports smart accounts (Safe wallets) with gas sponsorship via Pimlico. This allows you to interact with The Graph without needing to hold native tokens for gas.
+
+## Getting your private key
+
+If you have a Geo account from the Genesis browser, you can export your private key:
+
+<Steps>
+  <Step title="Visit the export page">
+    Go to https://www.geobrowser.io/export-wallet
+  </Step>
+  <Step title="Copy your private key">
+    Securely store your private key - never commit it to version control
+  </Step>
+  <Step title="Use in your code">
+    Import the private key in your application (see examples below)
+  </Step>
+</Steps>
+
+<Warning>
+Never commit your private key to version control. Use environment variables or secure key management systems.
+</Warning>
+
+## Creating a smart account wallet client
+
+The SDK provides a helper function to create a smart account wallet client with Pimlico paymaster:
+
+```typescript
+import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+// IMPORTANT: Be careful with your private key. Don't commit it to version control.
+// You can get your private key using https://www.geobrowser.io/export-wallet
+const privateKey = `0x${process.env.PRIVATE_KEY}` as `0x${string}`;
+
+const smartAccount = await getSmartAccountWalletClient({
+  privateKey,
+  rpcUrl: 'https://rpc-geo-test-zc16z3tcvf.t.conduit.xyz', // optional
+});
+
+console.log('Smart account address:', smartAccount.account.address);
+```
+
+## Gas sponsorship
+
+<Note>
+Transaction costs from your smart account will be sponsored by the Geo team for the duration of the early access period.
+</Note>
+
+During testnet:
+- Gas is sponsored via Pimlico paymaster
+- No testnet ETH required
+- Default API key is provided by the SDK
+
+Eventually:
+- You'll need to provide your own Pimlico API key
+- Or provide funds to your smart account
+
+## Publishing with smart accounts
+
+### Publishing to a personal space
+
+```typescript
+import { createPublicClient, type Hex, http } from 'viem';
+import {
+  Graph,
+  personalSpace,
+  getSmartAccountWalletClient,
+  TESTNET_RPC_URL,
+} from '@geoprotocol/geo-sdk';
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+
+// Get smart account wallet client
+const privateKey = `0x${process.env.PRIVATE_KEY}` as `0x${string}`;
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+const smartAccountAddress = smartAccount.account.address;
+
+// Check if a personal space exists
+const hasExistingSpace = await personalSpace.hasSpace({
+  address: smartAccountAddress,
+});
+
+if (!hasExistingSpace) {
+  throw new Error(
+    'No personal space found. Create one at https://www.geobrowser.io'
+  );
+}
+
+const publicClient = createPublicClient({
+  transport: http(TESTNET_RPC_URL),
+});
+
+// Look up the space ID
+const spaceIdHex = (await publicClient.readContract({
+  address: TESTNET.SPACE_REGISTRY_ADDRESS,
+  abi: SpaceRegistryAbi,
+  functionName: 'addressToSpaceId',
+  args: [smartAccountAddress],
+})) as Hex;
+
+const spaceId = spaceIdHex.slice(2, 34).toLowerCase();
+
+// Create an entity
+const { ops, id: entityId } = Graph.createEntity({
+  name: 'Test Entity',
+});
+
+// Publish to IPFS and get calldata
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Test Edit',
+  spaceId,
+  ops,
+  author: smartAccountAddress,
+  network: 'TESTNET',
+});
+
+// Send transaction via smart account (gas is sponsored)
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+
+console.log('Successfully published edit to space', spaceId);
+console.log('Transaction hash:', txHash);
+```
+
+### Voting on DAO proposals
+
+```typescript
+import { daoSpace, getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+const privateKey = `0x${process.env.PRIVATE_KEY}` as `0x${string}`;
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+
+// Vote on a proposal
+const { to, calldata } = daoSpace.voteProposal({
+  authorSpaceId: '0xYourBytes16SpaceId',
+  spaceId: '0xDAOBytes16SpaceId',
+  proposalId: '0xProposalBytes16Id',
+  vote: 'YES',
+});
+
+// Submit vote with sponsored gas
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+
+console.log('Vote submitted:', txHash);
+```
+
+## Smart account vs EOA wallet
+
+<Tabs>
+  <Tab title="Smart account (Safe)">
+    **Advantages:**
+    - Gas sponsorship on testnet
+    - No testnet ETH required
+    - Compatible with Geo Genesis browser
+    - Account abstraction benefits
+
+    **Setup:**
+    ```typescript
+    import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+    const smartAccount = await getSmartAccountWalletClient({
+      privateKey: '0x...',
+    });
+
+    // Transactions are sponsored
+    const txHash = await smartAccount.sendTransaction({
+      to,
+      data: calldata,
+    });
+    ```
+  </Tab>
+  <Tab title="EOA wallet">
+    **Advantages:**
+    - Simpler setup
+    - Standard wallet support
+    - Direct control
+
+    **Setup:**
+    ```typescript
+    import { getWalletClient } from '@geoprotocol/geo-sdk';
+
+    const walletClient = await getWalletClient({
+      privateKey: '0x...',
+    });
+
+    // Need testnet ETH for gas
+    const txHash = await walletClient.sendTransaction({
+      account: walletClient.account,
+      to,
+      data: calldata,
+    });
+    ```
+
+    **Get testnet ETH:**
+    https://faucet.conduit.xyz/geo-test-zc16z3tcvf
+  </Tab>
+</Tabs>
+
+## Smart account implementation details
+
+The Geo SDK uses:
+- **Safe (Gnosis Safe)**: Battle-tested smart contract wallet
+- **Pimlico**: ERC-4337 bundler and paymaster
+- **EntryPoint v0.7**: Latest account abstraction standard
+
+### Custom Safe addresses on testnet
+
+Geo Testnet uses custom Safe contract addresses:
+
+```typescript
+export const GEO_TESTNET_SAFE_ADDRESSES = {
+  safeModuleSetupAddress: '0x2dd68b007B46fBe91B9A7c3EDa5A7a1063cB5b47',
+  safe4337ModuleAddress: '0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226',
+  safeProxyFactoryAddress: '0xd9d2Ba03a7754250FDD71333F444636471CACBC4',
+  safeSingletonAddress: '0x639245e8476E03e789a244f279b5843b9633b2E7',
+  multiSendAddress: '0x7B21BBDBdE8D01Df591fdc2dc0bE9956Dde1e16C',
+  multiSendCallOnlyAddress: '0x32228dDEA8b9A2bd7f2d71A958fF241D79ca5eEC',
+};
+```
+
+These are automatically used by `getSmartAccountWalletClient()`.
+
+## Environment variables
+
+Store your private key securely using environment variables:
+
+<CodeGroup>
+```bash .env
+PRIVATE_KEY=your_private_key_without_0x_prefix
+```
+
+```typescript Usage
+import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+const privateKey = `0x${process.env.PRIVATE_KEY}` as `0x${string}`;
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+```
+</CodeGroup>
+
+## Complete example with error handling
+
+```typescript
+import { createPublicClient, http } from 'viem';
+import {
+  Graph,
+  personalSpace,
+  getSmartAccountWalletClient,
+  TESTNET_RPC_URL,
+} from '@geoprotocol/geo-sdk';
+
+async function publishWithSmartAccount() {
+  try {
+    // Get private key from environment
+    const privateKey = process.env.PRIVATE_KEY;
+    if (!privateKey) {
+      throw new Error('PRIVATE_KEY environment variable not set');
+    }
+
+    // Create smart account
+    const smartAccount = await getSmartAccountWalletClient({
+      privateKey: `0x${privateKey}` as `0x${string}`,
+    });
+
+    console.log('Smart account address:', smartAccount.account.address);
+
+    // Check for personal space
+    const hasSpace = await personalSpace.hasSpace({
+      address: smartAccount.account.address,
+    });
+
+    if (!hasSpace) {
+      throw new Error(
+        'No personal space found. Create one at https://www.geobrowser.io'
+      );
+    }
+
+    // Create public client
+    const publicClient = createPublicClient({
+      transport: http(TESTNET_RPC_URL),
+    });
+
+    // Get space ID (implementation from previous examples)
+    // ...
+
+    // Create entity
+    const { ops, id: entityId } = Graph.createEntity({
+      name: 'Smart Account Entity',
+      description: 'Created with gas sponsorship',
+    });
+
+    // Publish edit
+    const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+      name: 'Create entity via smart account',
+      spaceId: 'your-space-id',
+      ops,
+      author: smartAccount.account.address,
+    });
+
+    console.log('Publishing to IPFS...');
+    console.log('CID:', cid);
+    console.log('Edit ID:', editId);
+
+    // Submit transaction with sponsored gas
+    console.log('Submitting transaction...');
+    const txHash = await smartAccount.sendTransaction({
+      to,
+      data: calldata,
+    });
+
+    console.log('Transaction hash:', txHash);
+
+    // Wait for confirmation
+    const receipt = await publicClient.waitForTransactionReceipt({
+      hash: txHash,
+    });
+
+    console.log('✅ Successfully published!');
+    console.log('Entity ID:', entityId);
+    console.log('Gas used:', receipt.gasUsed.toString());
+  } catch (error) {
+    console.error('Error publishing with smart account:', error);
+    throw error;
+  }
+}
+
+publishWithSmartAccount();
+```
+
+## Troubleshooting
+
+### No personal space found
+
+If you get "No personal space found", create one:
+1. Visit https://www.geobrowser.io
+2. Connect with your wallet
+3. Create a personal space
+
+### Invalid private key
+
+Ensure your private key:
+- Has the `0x` prefix
+- Is 64 hexadecimal characters (after 0x)
+- Was exported correctly from Geo Genesis
+
+### Gas estimation failed
+
+This usually means:
+- The transaction would revert
+- Invalid parameters
+- Space doesn't exist
+- Permission issues
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Publishing edits" icon="cloud-arrow-up" href="/guides/publishing-edits">
+    Learn how to publish data
+  </Card>
+  <Card title="Personal spaces" icon="user" href="/guides/personal-spaces">
+    Work with personal spaces
+  </Card>
+  <Card title="DAO spaces" icon="users" href="/guides/dao-spaces">
+    Participate in DAO governance
+  </Card>
+</CardGroup>

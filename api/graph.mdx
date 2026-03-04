@@ -1,0 +1,574 @@
+---
+title: Graph
+description: Functions for creating, updating, and deleting knowledge graph entities and relations
+---
+
+The `Graph` module provides functions for working with knowledge graph entities, properties, types, relations, and images.
+
+## createEntity
+
+```typescript
+function createEntity(params: EntityParams): CreateResult
+```
+
+Creates an entity with the given name, description, cover, properties, and types. All IDs passed to this function are validated.
+
+### Parameters
+
+<ParamField path="id" type="Id | string">
+  Entity ID. Optional - will be generated if not provided.
+</ParamField>
+
+<ParamField path="name" type="string">
+  Name of the entity
+</ParamField>
+
+<ParamField path="description" type="string">
+  Description of the entity
+</ParamField>
+
+<ParamField path="cover" type="Id | string">
+  ID of an image entity to use as cover
+</ParamField>
+
+<ParamField path="types" type="Array<Id | string>">
+  Array of type entity IDs
+</ParamField>
+
+<ParamField path="values" type="Array<PropertyValueParam>">
+  Array of property values. Each value includes a `property` ID and typed value fields (e.g., `type: 'text'`, `value: 'string'`)
+</ParamField>
+
+<ParamField path="relations" type="RelationsParam">
+  Object mapping relation property IDs to relation parameters or arrays of relation parameters
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The entity ID (generated or provided)
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createEntity({
+  name: 'Yum Yum Restaurant',
+  description: 'A restaurant serving fusion cuisine',
+  cover: imageEntityId,
+  types: [restaurantTypeId],
+  values: [
+    {
+      property: websitePropertyId,
+      type: 'text',
+      value: 'https://example.com',
+    },
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 42,
+    }
+  ],
+  relations: {
+    [likesPropertyId]: {
+      toEntity: restaurantId,
+      position: 'a0',
+    },
+  },
+});
+```
+
+## createProperty
+
+```typescript
+function createProperty(params: CreatePropertyParams): CreateResult
+```
+
+Creates a property with the given name, description, cover, and data type.
+
+### Parameters
+
+<ParamField path="id" type="Id | string">
+  Property ID. Optional - will be generated if not provided.
+</ParamField>
+
+<ParamField path="name" type="string">
+  Name of the property
+</ParamField>
+
+<ParamField path="description" type="string">
+  Description of the property
+</ParamField>
+
+<ParamField path="cover" type="Id | string">
+  ID of an image entity to use as cover
+</ParamField>
+
+<ParamField path="dataType" type="ValueDataType | 'RELATION'" required>
+  Data type of the property. One of: `BOOLEAN`, `INTEGER`, `FLOAT`, `DECIMAL`, `TEXT`, `BYTES`, `DATE`, `TIME`, `DATETIME`, `SCHEDULE`, `POINT`, `EMBEDDING`, or `RELATION`
+</ParamField>
+
+<ParamField path="properties" type="Array<Id | string>">
+  For `RELATION` data type only: array of property IDs that can be set on relation entities
+</ParamField>
+
+<ParamField path="relationValueTypes" type="Array<Id | string>">
+  For `RELATION` data type only: array of type IDs that relation values can have
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The property ID (generated or provided)
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// Create a text property
+const { id: namePropertyId, ops: nameOps } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Name',
+});
+
+// Create a relation property
+const { id: likesPropertyId, ops: likesOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Likes',
+  relationValueTypes: [restaurantTypeId],
+});
+```
+
+## createType
+
+```typescript
+function createType(params: CreateTypeParams): CreateResult
+```
+
+Creates a type with the given name, description, cover, and properties.
+
+### Parameters
+
+<ParamField path="id" type="Id | string">
+  Type ID. Optional - will be generated if not provided.
+</ParamField>
+
+<ParamField path="name" type="string">
+  Name of the type
+</ParamField>
+
+<ParamField path="description" type="string">
+  Description of the type
+</ParamField>
+
+<ParamField path="cover" type="Id | string">
+  ID of an image entity to use as cover
+</ParamField>
+
+<ParamField path="properties" type="Array<Id | string>">
+  Array of property entity IDs
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The type ID (generated or provided)
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: personTypeId, ops } = Graph.createType({
+  name: 'Person',
+  cover: personCoverId,
+  properties: [namePropertyId, agePropertyId, likesPropertyId],
+});
+```
+
+## createRelation
+
+```typescript
+function createRelation(params: RelationParams): CreateResult
+```
+
+Creates a relation between two entities.
+
+### Parameters
+
+<ParamField path="id" type="Id | string">
+  Relation ID. Optional - will be generated if not provided.
+</ParamField>
+
+<ParamField path="fromEntity" type="Id | string" required>
+  ID of the source entity
+</ParamField>
+
+<ParamField path="toEntity" type="Id | string" required>
+  ID of the target entity
+</ParamField>
+
+<ParamField path="type" type="Id | string" required>
+  ID of the relation property/type
+</ParamField>
+
+<ParamField path="position" type="string">
+  Position string for ordering relations
+</ParamField>
+
+<ParamField path="fromSpace" type="Id | string">
+  ID of the source space
+</ParamField>
+
+<ParamField path="toSpace" type="Id | string">
+  ID of the target space
+</ParamField>
+
+<ParamField path="fromVersion" type="Id | string">
+  ID of the source version
+</ParamField>
+
+<ParamField path="toVersion" type="Id | string">
+  ID of the target version
+</ParamField>
+
+<ParamField path="entityId" type="Id | string">
+  ID of the relation entity. Optional - will be generated if not provided.
+</ParamField>
+
+<ParamField path="entityName" type="string">
+  Name of the relation entity
+</ParamField>
+
+<ParamField path="entityDescription" type="string">
+  Description of the relation entity
+</ParamField>
+
+<ParamField path="entityCover" type="Id | string">
+  Cover image ID for the relation entity
+</ParamField>
+
+<ParamField path="entityValues" type="Array<PropertyValueParam>">
+  Property values for the relation entity
+</ParamField>
+
+<ParamField path="entityRelations" type="RelationsParam">
+  Nested relations for the relation entity
+</ParamField>
+
+<ParamField path="entityTypes" type="Array<Id | string>">
+  Type IDs for the relation entity
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The relation ID (generated or provided)
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createRelation({
+  fromEntity: personId,
+  toEntity: restaurantId,
+  type: likesPropertyId,
+  position: 'a0',
+  entityValues: [
+    {
+      property: datePropertyId,
+      type: 'date',
+      value: '2024-01-15',
+    }
+  ],
+});
+```
+
+## createImage
+
+```typescript
+async function createImage(params: CreateImageParams): Promise<CreateImageResult>
+```
+
+Creates an image entity by uploading the image to IPFS and creating an entity with image properties.
+
+### Parameters
+
+<ParamField path="url" type="string">
+  URL of the image to upload. Either `url` or `blob` is required.
+</ParamField>
+
+<ParamField path="blob" type="Blob">
+  Blob containing the image data. Either `url` or `blob` is required.
+</ParamField>
+
+<ParamField path="id" type="Id | string">
+  Image entity ID. Optional - will be generated if not provided.
+</ParamField>
+
+<ParamField path="name" type="string">
+  Name of the image entity
+</ParamField>
+
+<ParamField path="description" type="string">
+  Description of the image entity
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`.
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The image entity ID (generated or provided)
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+<ResponseField name="cid" type="string" required>
+  IPFS CID of the uploaded image (e.g., `ipfs://Qm...`)
+</ResponseField>
+
+<ResponseField name="dimensions" type="{ width: number; height: number }">
+  Image dimensions if they could be determined
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// From URL
+const { id, ops, cid, dimensions } = await Graph.createImage({
+  url: 'https://example.com/image.png',
+  name: 'Restaurant Photo',
+});
+
+// From Blob
+const blob = new Blob([imageData], { type: 'image/png' });
+const { id, ops, cid } = await Graph.createImage({
+  blob,
+  name: 'Profile Picture',
+});
+```
+
+## updateEntity
+
+```typescript
+function updateEntity(params: UpdateEntityParams): CreateResult
+```
+
+Updates an entity's name, description, and property values.
+
+### Parameters
+
+<ParamField path="id" type="Id | string" required>
+  Entity ID to update
+</ParamField>
+
+<ParamField path="name" type="string">
+  New name for the entity
+</ParamField>
+
+<ParamField path="description" type="string">
+  New description for the entity
+</ParamField>
+
+<ParamField path="values" type="Array<PropertyValueParam>">
+  Property values to set
+</ParamField>
+
+<ParamField path="unset" type="Array<UnsetPropertyParam>">
+  Properties to unset. Each entry specifies a `property` ID and optional `language` (defaults to `'all'`)
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The entity ID
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+import { languages } from '@geoprotocol/grc-20';
+
+const { id, ops } = Graph.updateEntity({
+  id: entityId,
+  name: 'Updated Name',
+  values: [
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 43,
+    }
+  ],
+  unset: [
+    { property: oldPropertyId },                         // unset all languages
+    { property: namePropertyId, language: languages.english() }, // unset english only
+  ],
+});
+```
+
+## updateRelation
+
+```typescript
+function updateRelation(params: UpdateRelationParams): CreateResult
+```
+
+Updates a relation's position and space/version information.
+
+### Parameters
+
+<ParamField path="id" type="Id | string" required>
+  Relation ID to update
+</ParamField>
+
+<ParamField path="position" type="string">
+  New position string
+</ParamField>
+
+<ParamField path="fromSpace" type="Id | string">
+  New source space ID
+</ParamField>
+
+<ParamField path="toSpace" type="Id | string">
+  New target space ID
+</ParamField>
+
+<ParamField path="fromVersion" type="Id | string">
+  New source version ID
+</ParamField>
+
+<ParamField path="toVersion" type="Id | string">
+  New target version ID
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The relation ID
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to be published
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.updateRelation({
+  id: relationId,
+  position: 'b0',
+  fromSpace: spaceId,
+});
+```
+
+## deleteEntity
+
+```typescript
+async function deleteEntity(params: DeleteEntityParams): Promise<CreateResult>
+```
+
+Deletes an entity by unsetting all its values and deleting all its relations in the specified space. Queries the API to discover the entity's current state.
+
+### Parameters
+
+<ParamField path="id" type="Id | string" required>
+  Entity ID to delete
+</ParamField>
+
+<ParamField path="spaceId" type="Id | string" required>
+  Space ID where the entity exists
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to query. Defaults to `'TESTNET'`.
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The entity ID
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to delete the entity's values and relations
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops } = await Graph.deleteEntity({
+  id: entityId,
+  spaceId,
+  network: 'TESTNET',
+});
+```
+
+## deleteRelation
+
+```typescript
+function deleteRelation(params: DeleteRelationParams): CreateResult
+```
+
+Deletes a relation.
+
+### Parameters
+
+<ParamField path="id" type="Id | string" required>
+  Relation ID to delete
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The relation ID
+</ResponseField>
+
+<ResponseField name="ops" type="Op[]" required>
+  Array of operations to delete the relation
+</ResponseField>
+
+### Example
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops } = Graph.deleteRelation({ id: relationId });
+```

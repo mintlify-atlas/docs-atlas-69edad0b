@@ -1,0 +1,456 @@
+---
+title: Typed values
+description: Guide to working with typed values including text, numbers, dates, points, and more
+---
+
+## Overview
+
+The Geo SDK supports a rich type system for property values. Each value has a specific type that determines its format and behavior.
+
+## Value structure
+
+All values are passed as typed objects with a `type` field:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: propertyId,
+      type: 'text',      // The value type
+      value: 'Hello',    // The actual value
+    },
+  ],
+});
+```
+
+## Text values
+
+Text values support optional language specification:
+
+```typescript
+import { Graph, Id } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createEntity({
+  values: [
+    // Simple text
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hello',
+    },
+    // Text with language
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hola',
+      language: Id('dad6e52a5e944e559411cfe3a3c3ea64'), // Spanish
+    },
+  ],
+});
+```
+
+<Note>
+Language IDs are entity IDs from the language taxonomy in The Graph.
+</Note>
+
+## Numeric values
+
+The SDK supports three numeric types:
+
+<Tabs>
+  <Tab title="Float">
+    Floating point numbers (64-bit IEEE 754):
+
+    ```typescript
+    {
+      property: temperaturePropertyId,
+      type: 'float',
+      value: 42.5,
+    }
+    ```
+
+    With unit:
+    ```typescript
+    {
+      property: temperaturePropertyId,
+      type: 'float',
+      value: 42.5,
+      unit: Id('016c9b1cd8a84e4d9e844e40878bb235'), // Celsius
+    }
+    ```
+  </Tab>
+  <Tab title="Integer">
+    64-bit integers (supports bigint or number):
+
+    ```typescript
+    // Using number
+    {
+      property: agePropertyId,
+      type: 'integer',
+      value: 42,
+    }
+
+    // Using bigint for large numbers
+    {
+      property: populationPropertyId,
+      type: 'integer',
+      value: 9007199254740993n,
+    }
+    ```
+
+    With unit:
+    ```typescript
+    {
+      property: distancePropertyId,
+      type: 'integer',
+      value: 1000n,
+      unit: Id('016c9b1cd8a84e4d9e844e40878bb235'), // Meters
+    }
+    ```
+  </Tab>
+  <Tab title="Decimal">
+    Arbitrary precision decimals (for exact values):
+
+    ```typescript
+    // Small mantissa (fits in 64-bit)
+    {
+      property: pricePropertyId,
+      type: 'decimal',
+      exponent: -2,  // Represents 123.45
+      mantissa: { type: 'i64', value: 12345n },
+    }
+
+    // Large mantissa (arbitrary precision)
+    {
+      property: largeNumberPropertyId,
+      type: 'decimal',
+      exponent: 5,
+      mantissa: {
+        type: 'big',
+        bytes: new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
+      },
+    }
+    ```
+
+    With unit:
+    ```typescript
+    {
+      property: pricePropertyId,
+      type: 'decimal',
+      exponent: -2,
+      mantissa: { type: 'i64', value: 12345n },
+      unit: Id('016c9b1cd8a84e4d9e844e40878bb235'), // USD
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Boolean values
+
+Simple true/false values:
+
+```typescript
+{
+  property: isActivePropertyId,
+  type: 'boolean',
+  value: true,
+}
+```
+
+## Geographic points
+
+Points represent geographic coordinates:
+
+```typescript
+// Basic point (lon, lat)
+{
+  property: locationPropertyId,
+  type: 'point',
+  lon: -122.4194,
+  lat: 37.7749,
+}
+
+// Point with altitude
+{
+  property: locationPropertyId,
+  type: 'point',
+  lon: -122.4194,
+  lat: 37.7749,
+  alt: 100.5,  // meters above sea level
+}
+```
+
+<Warning>
+Coordinates use longitude, latitude order (not latitude, longitude).
+</Warning>
+
+## Temporal values
+
+The SDK supports four temporal types, all using ISO 8601 format:
+
+<Tabs>
+  <Tab title="Date">
+    ISO 8601 date format (YYYY-MM-DD):
+
+    ```typescript
+    {
+      property: birthdatePropertyId,
+      type: 'date',
+      value: '2024-01-15',
+    }
+    ```
+  </Tab>
+  <Tab title="Time">
+    ISO 8601 time format with timezone:
+
+    ```typescript
+    // UTC time
+    {
+      property: openingTimePropertyId,
+      type: 'time',
+      value: '14:30:00Z',
+    }
+
+    // Time with offset
+    {
+      property: openingTimePropertyId,
+      type: 'time',
+      value: '14:30:00+05:30',
+    }
+    ```
+  </Tab>
+  <Tab title="Datetime">
+    ISO 8601 combined date and time:
+
+    ```typescript
+    {
+      property: createdAtPropertyId,
+      type: 'datetime',
+      value: '2024-01-15T14:30:00Z',
+    }
+    ```
+  </Tab>
+  <Tab title="Schedule">
+    iCalendar RRULE format for recurring events:
+
+    ```typescript
+    // Weekly on Monday, Wednesday, Friday
+    {
+      property: schedulePropertyId,
+      type: 'schedule',
+      value: 'FREQ=WEEKLY;BYDAY=MO,WE,FR',
+    }
+
+    // Daily for 10 occurrences
+    {
+      property: schedulePropertyId,
+      type: 'schedule',
+      value: 'FREQ=DAILY;COUNT=10',
+    }
+
+    // Monthly on the first Monday
+    {
+      property: schedulePropertyId,
+      type: 'schedule',
+      value: 'FREQ=MONTHLY;BYDAY=1MO',
+    }
+    ```
+  </Tab>
+</Tabs>
+
+## Binary values
+
+Raw binary data:
+
+```typescript
+{
+  property: dataPropertyId,
+  type: 'bytes',
+  value: new Uint8Array([0xde, 0xad, 0xbe, 0xef]),
+}
+```
+
+## Vector embeddings
+
+Vector embeddings for semantic search and AI applications:
+
+```typescript
+import { EmbeddingSubType } from '@geoprotocol/geo-sdk';
+
+{
+  property: embeddingPropertyId,
+  type: 'embedding',
+  subType: EmbeddingSubType.Float32,
+  dims: 2,  // Number of dimensions
+  data: new Uint8Array([0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07]),
+}
+```
+
+### Embedding subtypes
+
+- `EmbeddingSubType.Float32`: 32-bit floating point
+- `EmbeddingSubType.Float16`: 16-bit floating point
+- `EmbeddingSubType.Int8`: 8-bit integer
+- `EmbeddingSubType.UInt8`: Unsigned 8-bit integer
+
+## Complete example
+
+Here's an entity with multiple typed values:
+
+```typescript
+import { Graph, Id, EmbeddingSubType } from '@geoprotocol/geo-sdk';
+
+const { id: personId, ops: createPersonOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  description: 'A person with various attributes',
+  values: [
+    // Text with language
+    {
+      property: bioPropertyId,
+      type: 'text',
+      value: 'Software engineer',
+      language: Id('0a4e9810f78f429ea4ceb1904a43251d'), // English
+    },
+    // Integer with unit
+    {
+      property: agePropertyId,
+      type: 'integer',
+      value: 42,
+    },
+    // Float with unit
+    {
+      property: heightPropertyId,
+      type: 'float',
+      value: 1.75,
+      unit: Id('016c9b1cd8a84e4d9e844e40878bb235'), // Meters
+    },
+    // Boolean
+    {
+      property: isActivePropertyId,
+      type: 'boolean',
+      value: true,
+    },
+    // Geographic point
+    {
+      property: locationPropertyId,
+      type: 'point',
+      lon: -122.4194,
+      lat: 37.7749,
+      alt: 10.5,
+    },
+    // Date
+    {
+      property: birthdatePropertyId,
+      type: 'date',
+      value: '1982-03-15',
+    },
+    // Time
+    {
+      property: availableFromPropertyId,
+      type: 'time',
+      value: '09:00:00Z',
+    },
+    // Datetime
+    {
+      property: lastLoginPropertyId,
+      type: 'datetime',
+      value: '2024-01-15T14:30:00Z',
+    },
+    // Schedule
+    {
+      property: workingHoursPropertyId,
+      type: 'schedule',
+      value: 'FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR',
+    },
+    // Decimal
+    {
+      property: salaryPropertyId,
+      type: 'decimal',
+      exponent: -2,
+      mantissa: { type: 'i64', value: 12500000n }, // $125,000.00
+      unit: Id('016c9b1cd8a84e4d9e844e40878bb235'), // USD
+    },
+    // Bytes
+    {
+      property: publicKeyPropertyId,
+      type: 'bytes',
+      value: new Uint8Array([0xde, 0xad, 0xbe, 0xef]),
+    },
+    // Embedding
+    {
+      property: profileEmbeddingPropertyId,
+      type: 'embedding',
+      subType: EmbeddingSubType.Float32,
+      dims: 2,
+      data: new Uint8Array([0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07]),
+    },
+  ],
+});
+```
+
+## Multiple values for the same property
+
+You can set multiple values for the same property, such as text in different languages:
+
+```typescript
+import { Graph, Id } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createEntity({
+  name: 'International Entity',
+  values: [
+    // English name
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hello',
+      language: Id('0a4e9810f78f429ea4ceb1904a43251d'), // English
+    },
+    // Spanish name
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hola',
+      language: Id('dad6e52a5e944e559411cfe3a3c3ea64'), // Spanish
+    },
+    // French name
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Bonjour',
+      language: Id('1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d'), // French
+    },
+  ],
+});
+```
+
+## Type reference
+
+Quick reference for all value types:
+
+| Type | TypeScript Type | Example |
+|------|----------------|--------|
+| `text` | `string` | `'Hello World'` |
+| `integer` | `bigint \| number` | `42` or `42n` |
+| `float` | `number` | `42.5` |
+| `decimal` | `{ exponent, mantissa }` | See decimal examples |
+| `boolean` | `boolean` | `true` |
+| `point` | `{ lon, lat, alt? }` | `{ lon: -122.4194, lat: 37.7749 }` |
+| `date` | `string` | `'2024-01-15'` |
+| `time` | `string` | `'14:30:00Z'` |
+| `datetime` | `string` | `'2024-01-15T14:30:00Z'` |
+| `schedule` | `string` | `'FREQ=WEEKLY;BYDAY=MO,WE,FR'` |
+| `bytes` | `Uint8Array` | `new Uint8Array([0xde, 0xad])` |
+| `embedding` | `{ subType, dims, data }` | See embedding examples |
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Creating data" icon="plus" href="/guides/creating-data">
+    Learn how to create entities with typed values
+  </Card>
+  <Card title="Publishing edits" icon="cloud-arrow-up" href="/guides/publishing-edits">
+    Publish your data to The Graph
+  </Card>
+</CardGroup>

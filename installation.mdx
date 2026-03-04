@@ -1,0 +1,193 @@
+---
+title: Installation
+description: Install Geo SDK using npm, yarn, or pnpm
+---
+
+# Installation
+
+Geo SDK is available as an npm package and can be installed using your preferred package manager.
+
+## Requirements
+
+- Node.js 18 or higher
+- TypeScript 5.0 or higher (recommended)
+
+## Package managers
+
+<CodeGroup>
+
+```bash npm
+npm install @geoprotocol/geo-sdk
+```
+
+```bash yarn
+yarn add @geoprotocol/geo-sdk
+```
+
+```bash pnpm
+pnpm add @geoprotocol/geo-sdk
+```
+
+</CodeGroup>
+
+## Import paths
+
+Geo SDK provides multiple entry points for different parts of the library:
+
+### Main exports
+
+```typescript
+import { 
+  Graph,
+  Id,
+  personalSpace,
+  daoSpace,
+  getSmartAccountWalletClient,
+  getWalletClient
+} from '@geoprotocol/geo-sdk';
+```
+
+### Protocol buffers
+
+```typescript
+import { /* protobuf types */ } from '@geoprotocol/geo-sdk/proto';
+```
+
+### Smart contract ABIs
+
+```typescript
+import { 
+  SpaceRegistryAbi,
+  PersonalSpaceAdminAbi,
+  SpaceAbi
+} from '@geoprotocol/geo-sdk/abis';
+```
+
+### Contract addresses
+
+```typescript
+import { 
+  TESTNET,
+  MAINNET,
+  TESTNET_RPC_URL,
+  MAINNET_RPC_URL
+} from '@geoprotocol/geo-sdk/contracts';
+```
+
+## TypeScript configuration
+
+For the best development experience, configure your TypeScript project to use ES modules:
+
+```json tsconfig.json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "strict": true
+  }
+}
+```
+
+## Package.json configuration
+
+Ensure your package.json uses ES modules:
+
+```json package.json
+{
+  "type": "module"
+}
+```
+
+## Verify installation
+
+Create a test file to verify the installation:
+
+```typescript test.ts
+import { Id } from '@geoprotocol/geo-sdk';
+
+// Generate a new unique ID
+const newId = Id.generate();
+console.log('Generated ID:', newId);
+```
+
+Run the file:
+
+<CodeGroup>
+
+```bash Node.js
+node test.ts
+```
+
+```bash tsx (TypeScript runner)
+npx tsx test.ts
+```
+
+</CodeGroup>
+
+You should see output like:
+
+```
+Generated ID: a1b2c3d4e5f6789012345678901abcde
+```
+
+## Dependencies
+
+Geo SDK includes these key dependencies:
+
+- `@geoprotocol/grc-20` - Graph protocol operations and types
+- `viem` - Ethereum library for wallet and contract interactions
+- `permissionless` - Account abstraction support
+- `effect` - Functional programming utilities
+- `uuid` - UUID generation
+- `fflate` - Compression for IPFS data
+
+<Note>
+All dependencies are installed automatically when you install Geo SDK.
+</Note>
+
+## Network configuration
+
+Geo SDK works with both testnet and mainnet:
+
+### Testnet
+
+```typescript
+import { TESTNET_RPC_URL, TESTNET } from '@geoprotocol/geo-sdk/contracts';
+
+console.log('Testnet RPC:', TESTNET_RPC_URL);
+console.log('Space Registry:', TESTNET.SPACE_REGISTRY_ADDRESS);
+```
+
+### Mainnet
+
+```typescript
+import { MAINNET_RPC_URL, MAINNET } from '@geoprotocol/geo-sdk/contracts';
+
+console.log('Mainnet RPC:', MAINNET_RPC_URL);
+console.log('Space Registry:', MAINNET.SPACE_REGISTRY_ADDRESS);
+```
+
+<Warning>
+Mainnet is the production network. Always test your application on testnet first.
+</Warning>
+
+## Getting testnet tokens
+
+To interact with testnet, you'll need testnet ETH:
+
+1. Get your wallet address
+2. Visit the [Geo testnet faucet](https://faucet.conduit.xyz/geo-test-zc16z3tcvf)
+3. Enter your address to receive testnet ETH
+
+<Note>
+If you're using a Geo smart account, gas fees are sponsored during the early access period, so you won't need testnet ETH.
+</Note>
+
+## Next steps
+
+<Card title="Quickstart" icon="rocket" href="/quickstart">
+  Build your first application with Geo SDK
+</Card>

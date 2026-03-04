@@ -1,0 +1,204 @@
+---
+title: Ipfs
+description: Functions for publishing edits and uploading files to IPFS
+---
+
+The `Ipfs` module provides utility functions for interacting with the default IPFS gateway, including publishing edits and uploading images and CSV files.
+
+## publishEdit
+
+```typescript
+async function publishEdit(args: PublishEditProposalParams): Promise<PublishEditResult>
+```
+
+Generates correct GRC-20 v2 binary encoding for an Edit and uploads it to IPFS.
+
+### Parameters
+
+<ParamField path="name" type="string" required>
+  Name of the edit
+</ParamField>
+
+<ParamField path="ops" type="Op[]" required>
+  Array of operations to include in the edit. Must not be empty.
+</ParamField>
+
+<ParamField path="author" type="Id | string" required>
+  The author's personal space ID. Used as the `authors` field in the proto Edit message.
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`.
+</ParamField>
+
+### Returns
+
+<ResponseField name="cid" type="string" required>
+  IPFS CID representing the edit prefixed with `ipfs://`
+</ResponseField>
+
+<ResponseField name="editId" type="Id" required>
+  The generated ID of the edit
+</ResponseField>
+
+### Throws
+
+Throws an `IpfsUploadError` if:
+- The `ops` array is empty
+- The upload to IPFS fails
+- The author ID is invalid
+
+### Example
+
+```typescript
+import { Ipfs, Graph } from '@geoprotocol/geo-sdk';
+
+// Create some operations
+const { ops } = Graph.createEntity({
+  name: 'Test Entity',
+});
+
+// Publish to IPFS
+const { cid, editId } = await Ipfs.publishEdit({
+  name: 'My First Edit',
+  ops,
+  author: 'your-personal-space-id',
+  network: 'TESTNET',
+});
+
+console.log('Edit CID:', cid);
+console.log('Edit ID:', editId);
+```
+
+## uploadImage
+
+```typescript
+async function uploadImage(
+  params: PublishImageParams,
+  network?: Network,
+  alternativeGateway?: boolean
+): Promise<{ cid: string; dimensions?: { width: number; height: number } }>
+```
+
+Uploads an image to IPFS and returns the CID along with dimensions if available.
+
+### Parameters
+
+<ParamField path="url" type="string">
+  URL of the image to upload. Either `url` or `blob` is required.
+</ParamField>
+
+<ParamField path="blob" type="Blob">
+  Blob containing the image data. Either `url` or `blob` is required.
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`.
+</ParamField>
+
+<ParamField path="alternativeGateway" type="boolean">
+  Whether to use an alternative IPFS gateway. Defaults to `false`.
+</ParamField>
+
+### Returns
+
+<ResponseField name="cid" type="string" required>
+  IPFS CID of the uploaded image prefixed with `ipfs://`
+</ResponseField>
+
+<ResponseField name="dimensions" type="{ width: number; height: number }">
+  Image dimensions if they could be determined
+</ResponseField>
+
+### Example
+
+```typescript
+import { Ipfs } from '@geoprotocol/geo-sdk';
+
+// Upload from URL
+const { cid, dimensions } = await Ipfs.uploadImage(
+  { url: 'https://example.com/image.png' },
+  'TESTNET'
+);
+
+console.log('Image CID:', cid);
+console.log('Dimensions:', dimensions); // { width: 1920, height: 1080 }
+
+// Upload from Blob
+const blob = new Blob([imageData], { type: 'image/png' });
+const { cid } = await Ipfs.uploadImage({ blob }, 'TESTNET');
+```
+
+## uploadCSV
+
+```typescript
+async function uploadCSV(
+  csvString: string,
+  network?: Network
+): Promise<`ipfs://${string}`>
+```
+
+Uploads a CSV file to IPFS and returns the CID. The CSV file will be compressed using gzip before being uploaded.
+
+### Parameters
+
+<ParamField path="csvString" type="string" required>
+  The CSV content as a string
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`.
+</ParamField>
+
+### Returns
+
+<ResponseField name="cid" type="string" required>
+  IPFS CID representing the uploaded file prefixed with `ipfs://`
+</ResponseField>
+
+### Example
+
+```typescript
+import { Ipfs } from '@geoprotocol/geo-sdk';
+
+// Upload a CSV file
+const file = Bun.file('cities.csv');
+const fileText = await file.text();
+
+const cid = await Ipfs.uploadCSV(fileText, 'TESTNET');
+console.log('CSV CID:', cid);
+```
+
+### Example with Csv module
+
+```typescript
+import { Ipfs, Csv } from '@geoprotocol/geo-sdk';
+
+const csvString = Csv.stringify({
+  data: Array.from({ length: 151_000 }, (_, i: number) => [
+    i.toString(),
+    (i * 2).toString(),
+    (i * 3).toString(),
+  ]),
+  metadata: {
+    filetype: 'CSV',
+    columns: [
+      {
+        id: 'foo',
+        type: 'TEXT',
+      },
+      {
+        id: 'bar',
+        type: 'NUMBER',
+      },
+      {
+        id: 'baz',
+        type: 'TEXT',
+      },
+    ],
+  },
+});
+
+const cid = await Ipfs.uploadCSV(csvString);
+console.log('CSV CID:', cid);
+```

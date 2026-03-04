@@ -1,0 +1,233 @@
+---
+title: Spaces
+description: Understanding spaces in The Graph - personal spaces and DAO spaces with governance
+---
+
+## What are spaces?
+
+On The Graph, knowledge is organized into **spaces**. Anyone can create a space for a community, project, or individual. Spaces are the fundamental containers for organizing entities, properties, and relations in The Graph's knowledge architecture.
+
+<Info>
+Spaces are organized onchain into a set of multiple smart contracts. These smart contracts represent the space itself, its data, and its governance process.
+</Info>
+
+## Space architecture
+
+Each space consists of multiple smart contracts that handle different aspects:
+
+- **Space contract** - Represents the space entity and its metadata
+- **Data contract** - Stores references to edits published to IPFS
+- **Governance contract** - Manages permissions and voting (if applicable)
+
+Depending on which onchain actions you're taking, you might be interacting with one or more of these smart contracts.
+
+## Types of spaces
+
+The Graph supports two types of spaces, each with different governance models:
+
+### Personal spaces
+
+Personal spaces are owned by a single address and don't require voting for governance. They're ideal for:
+
+- Individual knowledge management
+- Personal projects
+- Prototyping and experimentation
+- Content that doesn't require collaborative decision-making
+
+<Note>
+Personal spaces provide immediate control - edits are published instantly without requiring approval from other members.
+</Note>
+
+#### Creating a personal space
+
+```typescript
+import { personalSpace, getWalletClient } from '@geoprotocol/geo-sdk';
+
+const walletClient = await getWalletClient({
+  privateKey: addressPrivateKey,
+});
+
+// Get the calldata for creating a personal space
+const { to, calldata } = personalSpace.createSpace();
+
+// Submit the transaction
+const txHash = await walletClient.sendTransaction({
+  account: walletClient.account,
+  to,
+  data: calldata,
+});
+```
+
+#### Publishing to a personal space
+
+Once you have a personal space, publishing edits is straightforward:
+
+```typescript
+import { personalSpace, Graph } from '@geoprotocol/geo-sdk';
+
+// Create an entity
+const { ops } = Graph.createEntity({
+  name: 'Test Entity',
+});
+
+// Publish to IPFS and get calldata for on-chain submission
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Add entity',
+  spaceId: 'your-space-id',
+  ops,
+  author: smartAccountAddress,
+  network: 'TESTNET',
+});
+
+// Send transaction
+const txHash = await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### DAO spaces
+
+DAO spaces enable collaborative knowledge curation through decentralized governance. They feature:
+
+- **Multi-member ownership** - Multiple editors and members can participate
+- **Proposal-based editing** - Changes must be proposed and voted on
+- **Configurable voting** - Customize thresholds, quorum, and duration
+- **Role-based permissions** - Different rights for editors vs. members
+
+<CardGroup cols={2}>
+  <Card title="Editors" icon="pen">
+    Can propose edits, vote on proposals, and manage content
+  </Card>
+  <Card title="Members" icon="users">
+    Can vote on proposals and participate in governance
+  </Card>
+</CardGroup>
+
+#### Creating a DAO space
+
+```typescript
+import { daoSpace } from '@geoprotocol/geo-sdk';
+
+const { to, calldata, spaceEntityId, cid } = await daoSpace.createSpace({
+  name: 'My DAO Space',
+  votingSettings: {
+    slowPathPercentageThreshold: 50,  // 50% approval needed
+    fastPathFlatThreshold: 3,         // 3 editors for fast path
+    quorum: 2,                        // minimum 2 editors must vote
+    durationInDays: 7,                // 7 day voting period
+  },
+  initialEditorSpaceIds: ['0x01234567890abcdef01234567890abcd'],
+  author: 'your-personal-space-id',
+});
+
+const hash = await walletClient.sendTransaction({ to, data: calldata });
+```
+
+## Governance models
+
+### Personal space governance
+
+Personal spaces use a simple ownership model:
+
+1. Single owner has full control
+2. No voting required
+3. Immediate edit publishing
+4. Owner can transfer ownership
+
+### DAO space governance
+
+DAO spaces implement sophisticated voting mechanisms:
+
+<Accordion title="Voting settings">
+  **Slow path (percentage-based)**
+  - Requires a percentage threshold of total editors
+  - Used for sensitive governance actions
+  - Example: 50% of editors must approve
+
+  **Fast path (flat threshold)**
+  - Requires a fixed number of approvals
+  - Used for routine edits like publishing content
+  - Example: 3 editors must approve
+
+  **Quorum**
+  - Minimum number of voters required for a valid proposal
+  - Prevents decisions with very low participation
+
+  **Duration**
+  - Time window (in days) for voting on proposals
+  - After duration expires, proposal can be executed if threshold met
+</Accordion>
+
+#### Proposing edits in DAO spaces
+
+```typescript
+import { daoSpace, Graph } from '@geoprotocol/geo-sdk';
+
+// Create some ops
+const { ops } = Graph.createEntity({ name: 'Community Resource' });
+
+// Propose the edit
+const { editId, cid, to, calldata, proposalId } = await daoSpace.proposeEdit({
+  name: 'Add community resource',
+  ops,
+  author: 'your-personal-space-id',
+  daoSpaceAddress: '0x...',
+  callerSpaceId: '0x...',
+  daoSpaceId: '0x...',
+  votingMode: 'FAST', // or 'SLOW'
+});
+
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+#### Voting on proposals
+
+```typescript
+import { daoSpace } from '@geoprotocol/geo-sdk';
+
+const { to, calldata } = daoSpace.voteProposal({
+  authorSpaceId: 'your-space-id',
+  spaceId: 'dao-space-id',
+  proposalId: 'proposal-id',
+  vote: 'YES', // or 'NO' or 'ABSTAIN'
+});
+
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+## Space composition
+
+One powerful feature of The Graph is that **entity data can be composed from multiple spaces at once**. This property enables pluralism - different perspectives and interpretations can coexist.
+
+<Info>
+An entity's data can be composed from multiple spaces, allowing different communities to add their own context and relationships to shared entities.
+</Info>
+
+For example:
+- A "Restaurant" entity might exist in multiple city guide spaces
+- Each space can add its own reviews, ratings, and categorizations
+- Users can choose which spaces to trust and compose data from
+- The same entity can have different properties depending on which spaces you query
+
+This compositional model is what enables The Graph to support multiple viewpoints and interpretations of the same underlying entities.
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Use personal spaces for" icon="user">
+    - Individual work
+    - Rapid prototyping
+    - Private data
+    - Single-author content
+  </Card>
+  <Card title="Use DAO spaces for" icon="users">
+    - Community projects
+    - Collaborative curation
+    - Shared knowledge bases
+    - Content requiring consensus
+  </Card>
+</CardGroup>
+
+## Related concepts
+
+- [Entities](/concepts/entities) - The data objects stored in spaces
+- [Operations and edits](/concepts/ops-and-edits) - How changes are recorded
+- [Relations](/concepts/relations) - Connections between entities across spaces

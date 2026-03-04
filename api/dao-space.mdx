@@ -1,0 +1,428 @@
+---
+title: daoSpace
+description: Functions for creating and interacting with DAO spaces
+---
+
+DAO spaces use governance processes where proposals must be voted on by editors. The `daoSpace` module provides helper functions for creating DAO spaces, proposing edits, managing members, and voting on proposals.
+
+## createSpace
+
+Get the target address and calldata for creating a DAO space.
+
+This function creates the space entity, uploads the initial edit to IPFS, and returns everything needed to submit a transaction that creates a DAO space on the DAO Space Factory contract.
+
+```ts
+import { daoSpace } from "@geoprotocol/geo-sdk";
+import { createWalletClient, http } from "viem";
+
+const { to, calldata, spaceEntityId, cid } = await daoSpace.createSpace({
+  name: "My DAO Space",
+  votingSettings: {
+    slowPathPercentageThreshold: 50,  // 50% approval needed
+    fastPathFlatThreshold: 3,         // 3 editors for fast path
+    quorum: 2,                        // minimum 2 editors must vote
+    durationInDays: 7,                // 7 day voting period
+  },
+  initialEditorSpaceIds: ["0x01234567890abcdef01234567890abcd"],
+  author: "your-personal-space-id",
+});
+
+// Using viem
+const hash = await walletClient.sendTransaction({
+  to,
+  data: calldata,
+});
+```
+
+### Parameters
+
+<ParamField path="name" type="string" required>
+  Name of the DAO space
+</ParamField>
+
+<ParamField path="votingSettings" type="VotingSettingsInput" required>
+  Voting settings for the DAO space
+  
+  <Expandable title="properties">
+    <ParamField path="slowPathPercentageThreshold" type="number" required>
+      Percentage threshold for slow path (0-100)
+    </ParamField>
+    
+    <ParamField path="fastPathFlatThreshold" type="number" required>
+      Number of editors required for fast path approval
+    </ParamField>
+    
+    <ParamField path="quorum" type="number" required>
+      Minimum number of editors required to vote
+    </ParamField>
+    
+    <ParamField path="durationInDays" type="number" required>
+      Voting duration in days (minimum 2 days)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField path="initialEditorSpaceIds" type="`0x${string}`[]" required>
+  Space IDs of initial editors (at least one required). Must be bytes16 hex strings
+</ParamField>
+
+<ParamField path="author" type="Id | string" required>
+  The author's personal space ID
+</ParamField>
+
+<ParamField path="initialMemberSpaceIds" type="`0x${string}`[]">
+  Space IDs of initial members (can be empty). Must be bytes16 hex strings
+</ParamField>
+
+<ParamField path="ops" type="Op[]">
+  Additional ops to include in the initial edit
+</ParamField>
+
+<ParamField path="initialTopicId" type="string">
+  Initial topic ID as UUID string (if provided, declares a topic on creation)
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (DAO Space Factory)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the transaction
+</ResponseField>
+
+<ResponseField name="spaceEntityId" type="string" required>
+  The generated space entity ID
+</ResponseField>
+
+<ResponseField name="cid" type="string" required>
+  The IPFS CID of the initial edit
+</ResponseField>
+
+## proposeEdit
+
+Creates a proposal to publish an edit to a DAO space.
+
+This function:
+1. Publishes the ops to IPFS using the GRC-20 binary format
+2. Generates a unique proposal ID (or uses the provided one)
+3. Encodes the proposal data for the SpaceRegistry's `enter()` function
+
+The proposal, when executed, will call the DAO space's `publish()` function to publish the edit. Since `publish()` is a valid fast-path action, with FAST voting mode and sufficient votes, the proposal will auto-execute.
+
+```ts
+import { daoSpace, Graph } from "@geoprotocol/geo-sdk";
+
+const { ops } = Graph.createEntity({ name: "New Entity" });
+const { editId, cid, to, calldata, proposalId } = await daoSpace.proposeEdit({
+  name: "Add new entity",
+  ops,
+  author: "your-personal-space-id",
+  daoSpaceAddress: "0xDAOSpaceContractAddress...",
+  callerSpaceId: "0xCallerBytes16SpaceId...",
+  daoSpaceId: "0xDAOBytes16SpaceId...",
+});
+
+// Submit the transaction using viem or another client
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Parameters
+
+<ParamField path="name" type="string" required>
+  Name of the edit (used for IPFS metadata)
+</ParamField>
+
+<ParamField path="ops" type="Op[]" required>
+  The ops to include in the edit
+</ParamField>
+
+<ParamField path="author" type="Id | string" required>
+  The author's personal space ID
+</ParamField>
+
+<ParamField path="daoSpaceAddress" type="`0x${string}`" required>
+  The DAO space contract address. This is the target of the `publish()` call in the proposal
+</ParamField>
+
+<ParamField path="callerSpaceId" type="`0x${string}`" required>
+  The proposer's space ID (bytes16 hex). This is the `fromSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="daoSpaceId" type="`0x${string}`" required>
+  The DAO space ID (bytes16 hex). This is the `toSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="votingMode" type="'SLOW' | 'FAST'">
+  Voting mode for the proposal. Defaults to `'FAST'` since `publish()` is a valid fast-path action
+</ParamField>
+
+<ParamField path="proposalId" type="`0x${string}`">
+  Optional bytes16 proposalId (0x + 32 hex chars). If omitted, a unique id is generated
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="editId" type="Id" required>
+  The generated edit ID
+</ResponseField>
+
+<ResponseField name="cid" type="string" required>
+  The IPFS CID of the published edit
+</ResponseField>
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the `enter()` function call
+</ResponseField>
+
+<ResponseField name="proposalId" type="`0x${string}`" required>
+  The proposal ID (bytes16 hex)
+</ResponseField>
+
+## proposeAddMember
+
+Creates a proposal to add a member to a DAO space.
+
+This function encodes a proposal that, when executed, will call the DAO space's `addMember()` function to add the given member space ID. The proposal is submitted via SpaceRegistry's `enter()` function.
+
+```ts
+import { daoSpace } from "@geoprotocol/geo-sdk";
+
+const { to, calldata } = daoSpace.proposeAddMember({
+  daoSpaceAddress: "0xDAOSpaceContractAddress...",
+  authorSpaceId: "0xCallerBytes16SpaceId...",
+  spaceId: "0xDAOBytes16SpaceId...",
+  newMemberSpaceId: "0xNewMemberBytes16SpaceId...",
+});
+
+// Submit the transaction using viem or another client
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Parameters
+
+<ParamField path="authorSpaceId" type="string" required>
+  The proposer's space ID (bytes16 hex). This is the `fromSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="spaceId" type="string" required>
+  The DAO space ID (bytes16 hex). This is the `toSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="newMemberSpaceId" type="string" required>
+  The space ID of the new member to add (bytes16 hex)
+</ParamField>
+
+<ParamField path="votingMode" type="'SLOW' | 'FAST'">
+  Voting mode for the proposal. Defaults to `'SLOW'` since `addMember()` is a governance action
+</ParamField>
+
+<ParamField path="proposalId" type="string">
+  Optional bytes16 proposalId (0x + 32 hex chars). If omitted, a unique id is generated
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the `enter()` function call
+</ResponseField>
+
+<ResponseField name="proposalId" type="`0x${string}`" required>
+  The proposal ID (bytes16 hex)
+</ResponseField>
+
+## proposeRemoveMember
+
+Creates a proposal to remove a member from a DAO space.
+
+This function:
+1. Validates the author, DAO space, and member IDs
+2. Encodes the `removeMember()` call as the proposal action
+3. Encodes the SpaceRegistry's `enter()` call with the `PROPOSAL_CREATED` action
+
+```ts
+import { daoSpace } from "@geoprotocol/geo-sdk";
+
+const { to, calldata, proposalId } = daoSpace.proposeRemoveMember({
+  authorSpaceId: "0xAuthorBytes16SpaceId...",
+  spaceId: "0xDAOBytes16SpaceId...",
+  memberToRemoveSpaceId: "0xMemberBytes16SpaceId...",
+  network: "TESTNET",
+});
+
+// Submit the transaction using viem or another client
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Parameters
+
+<ParamField path="authorSpaceId" type="string" required>
+  The proposer's space ID (bytes16 hex, with or without 0x prefix). This is the `fromSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="spaceId" type="string" required>
+  The DAO space ID (bytes16 hex, with or without 0x prefix). This is the `toSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="memberToRemoveSpaceId" type="string" required>
+  The space ID of the member to remove (bytes16 hex, with or without 0x prefix)
+</ParamField>
+
+<ParamField path="votingMode" type="'SLOW' | 'FAST'">
+  Voting mode for the proposal. Defaults to `'SLOW'` since `removeMember` is not a fast-path action
+</ParamField>
+
+<ParamField path="proposalId" type="string">
+  Optional bytes16 proposalId (0x + 32 hex chars, with or without 0x prefix). If omitted, a unique id is generated
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the `enter()` function call
+</ResponseField>
+
+<ResponseField name="proposalId" type="`0x${string}`" required>
+  The proposal ID (bytes16 hex)
+</ResponseField>
+
+## proposeRequestMembership
+
+Creates a membership request for a DAO space.
+
+This function:
+1. Validates the requestor and DAO space IDs
+2. Encodes the membership request data (proposalId, requestorSpaceId)
+3. Encodes the SpaceRegistry's `enter()` call with the `MEMBERSHIP_REQUESTED` action
+
+Unlike governance proposals, this can be called by non-members to request membership. Editors can then approve or reject the request.
+
+```ts
+import { daoSpace } from "@geoprotocol/geo-sdk";
+
+const { to, calldata, proposalId } = daoSpace.proposeRequestMembership({
+  authorSpaceId: "0xRequestorBytes16SpaceId...",
+  spaceId: "0xDAOBytes16SpaceId...",
+});
+
+// Submit the transaction using viem or another client
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Parameters
+
+<ParamField path="authorSpaceId" type="string" required>
+  The requestor's space ID (bytes16 hex, with or without 0x prefix). This is the `fromSpaceId` in the `enter()` call and the member to be added
+</ParamField>
+
+<ParamField path="spaceId" type="string" required>
+  The DAO space ID (bytes16 hex, with or without 0x prefix). This is the `toSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="proposalId" type="string">
+  Optional bytes16 proposalId (0x + 32 hex chars, with or without 0x prefix). If omitted, a unique id is generated
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the `enter()` function call
+</ResponseField>
+
+<ResponseField name="proposalId" type="`0x${string}`" required>
+  The proposal ID (bytes16 hex)
+</ResponseField>
+
+## voteProposal
+
+Creates a vote transaction for a DAO space proposal.
+
+This function:
+1. Validates the author, DAO space, and proposal IDs
+2. Encodes the vote option as the data payload
+3. Encodes the SpaceRegistry's `enter()` call with the `PROPOSAL_VOTED` action
+
+No IPFS publish is needed — this is purely a governance action.
+
+```ts
+import { daoSpace } from "@geoprotocol/geo-sdk";
+
+const { to, calldata } = daoSpace.voteProposal({
+  authorSpaceId: "0xAuthorBytes16SpaceId...",
+  spaceId: "0xDAOBytes16SpaceId...",
+  proposalId: "0xProposalBytes16Id...",
+  vote: "YES",
+});
+
+// Submit the transaction using viem or another client
+await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Parameters
+
+<ParamField path="authorSpaceId" type="string" required>
+  The voter's space ID (bytes16 hex, with or without 0x prefix). This is the `fromSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="spaceId" type="string" required>
+  The DAO space ID (bytes16 hex, with or without 0x prefix). This is the `toSpaceId` in the `enter()` call
+</ParamField>
+
+<ParamField path="proposalId" type="string" required>
+  The proposal to vote on (bytes16 hex, with or without 0x prefix)
+</ParamField>
+
+<ParamField path="vote" type="'YES' | 'NO' | 'ABSTAIN'" required>
+  The vote option. Maps to the IDAOSpace.VoteOption enum on-chain: 'YES' = 1, 'NO' = 2, 'ABSTAIN' = 3
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the `enter()` function call
+</ResponseField>

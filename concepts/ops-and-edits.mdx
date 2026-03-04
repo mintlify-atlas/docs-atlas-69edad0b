@@ -1,0 +1,433 @@
+---
+title: Operations and edits
+description: Understanding how data changes are stored in The Graph
+---
+
+## What are operations and edits?
+
+Data in The Graph is stored as **operations (ops)**. Ops represent atomic changes applied to entities, such as setting or deleting a property value or creating a relation.
+
+<Info>
+When writing data, ops are grouped into a logical set called an **edit**. An edit has metadata including a name, authors, and timestamp.
+</Info>
+
+## Operations (ops)
+
+Operations are the fundamental units of change in The Graph:
+
+<CardGroup cols={2}>
+  <Card title="CreateEntity" icon="plus">
+    Creates a new entity with initial property values
+  </Card>
+  <Card title="CreateRelation" icon="link">
+    Creates a relation between two entities
+  </Card>
+  <Card title="SetProperty" icon="pen">
+    Sets or updates a property value on an entity
+  </Card>
+  <Card title="UnsetProperty" icon="eraser">
+    Removes a property value from an entity
+  </Card>
+</CardGroup>
+
+### Example operations
+
+When you use the SDK's high-level APIs, they generate ops:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// This generates multiple ops:
+// 1. CreateEntity for the restaurant
+// 2. SetProperty for the name
+// 3. SetProperty for the description
+const { id, ops } = Graph.createEntity({
+  name: 'Yum Yum',
+  description: 'A fusion restaurant',
+});
+
+console.log(ops);
+// ops is an array of Op objects
+```
+
+### Low-level ops API
+
+For maximum flexibility, you can work directly with ops from the GRC-20 library:
+
+```typescript
+import { createEntity, createRelation } from '@geoprotocol/grc-20';
+import { toGrcId } from '@geoprotocol/geo-sdk';
+
+const entityOp = createEntity({
+  id: toGrcId(entityId),
+  values: [
+    {
+      property: toGrcId(propertyId),
+      value: {
+        type: 'text',
+        value: 'Hello',
+        language: toGrcId(languageId),
+      },
+    },
+  ],
+});
+
+const relationOp = createRelation({
+  id: toGrcId(relationId),
+  entity: toGrcId(relationEntityId),
+  from: toGrcId(fromEntityId),
+  to: toGrcId(toEntityId),
+  relationType: toGrcId(relationTypeId),
+});
+```
+
+<Note>
+Most developers should use the high-level `Graph` APIs, which handle op generation automatically.
+</Note>
+
+## Edits
+
+An **edit** is a named collection of ops with metadata:
+
+- **ID** - Unique identifier for the edit
+- **Name** - Human-readable description of the changes
+- **Authors** - Array of personal space IDs who authored the edit
+- **Created At** - Timestamp when the edit was created
+- **Ops** - Array of operations in the edit
+
+### Creating edits
+
+The SDK automatically creates edits when publishing:
+
+```typescript
+import { personalSpace, Graph } from '@geoprotocol/geo-sdk';
+
+// Generate ops
+const { ops } = Graph.createEntity({
+  name: 'My Entity',
+});
+
+// Publish as an edit
+const { editId, cid, to, calldata } = await personalSpace.publishEdit({
+  name: 'Add new entity',  // Edit name
+  spaceId: 'your-space-id',
+  ops,
+  author: 'your-personal-space-id',  // Edit author
+});
+```
+
+### Edit metadata
+
+Edits capture important context:
+
+<Accordion title="Edit fields explained">
+  **name**
+  - Brief description of what changed (e.g., "Add restaurant", "Update person info")
+  - Visible in space history and audit trails
+
+  **authors**
+  - Array of personal space IDs who created the edit
+  - In personal spaces, typically one author
+  - In DAO spaces, may have multiple authors
+
+  **createdAt**
+  - Timestamp in microseconds
+  - Automatically set when the edit is created
+  - Used for ordering edits chronologically
+
+  **ops**
+  - The actual changes being made
+  - Can include any combination of entity and relation operations
+  - Executed atomically as a batch
+</Accordion>
+
+## Data flow
+
+Here's how data flows from ops to onchain storage:
+
+```mermaid
+graph LR
+    A[Create Ops] --> B[Group into Edit]
+    B --> C[Encode to Binary]
+    C --> D[Upload to IPFS]
+    D --> E[Get CID]
+    E --> F[Post CID Onchain]
+    F --> G[Indexer Reads]
+    G --> H[API Exposes Data]
+```
+
+### Step-by-step flow
+
+1. **Create ops** - Use SDK functions like `Graph.createEntity()` to generate ops
+2. **Group into edit** - Call `publishEdit()` which packages ops with metadata
+3. **Encode to binary** - Ops are encoded using GRC-20 protobuf format
+4. **Upload to IPFS** - Binary data is uploaded to IPFS
+5. **Get CID** - IPFS returns a Content Identifier (CID)
+6. **Post CID onchain** - Smart contract transaction records the CID
+7. **Indexer reads** - Indexing stack fetches the data from IPFS
+8. **API exposes** - API makes the processed data queryable
+
+<Info>
+Data lives both offchain (IPFS) and onchain (smart contracts). This hybrid approach provides both immutability and efficiency.
+</Info>
+
+## Binary encoding
+
+Edits are encoded into a compact binary format for storage efficiency:
+
+```typescript
+import { encodeEdit, type Edit } from '@geoprotocol/grc-20';
+
+const edit: Edit = {
+  id: editId,
+  name: 'Add entity',
+  authors: [toGrcId(authorId)],
+  createdAt: BigInt(Date.now()) * 1000n, // microseconds
+  ops: ops,
+};
+
+// Encode to binary protobuf format
+const binary = encodeEdit(edit);
+```
+
+The binary encoding:
+- Uses Protocol Buffers (protobuf) for efficient serialization
+- Significantly reduces storage and bandwidth costs
+- Is compatible with the GRC-20 specification
+- Can be decoded by any GRC-20 compatible tool
+
+<Note>
+The SDK handles binary encoding automatically. You typically don't need to call `encodeEdit()` directly.
+</Note>
+
+## IPFS storage
+
+After encoding, edits are uploaded to IPFS:
+
+```typescript
+import { Ipfs } from '@geoprotocol/geo-sdk';
+
+// SDK handles this automatically, but you can call it directly:
+const { cid, editId } = await Ipfs.publishEdit({
+  name: 'My edit',
+  ops: ops,
+  author: 'your-personal-space-id',
+  network: 'TESTNET',
+});
+
+console.log('IPFS CID:', cid);
+// cid looks like: ipfs://QmXxx...
+```
+
+### Why IPFS?
+
+<CardGroup cols={2}>
+  <Card title="Content addressing" icon="fingerprint">
+    CIDs are derived from content, ensuring data integrity
+  </Card>
+  <Card title="Cost efficiency" icon="dollar-sign">
+    Cheaper than storing full data onchain
+  </Card>
+  <Card title="Immutability" icon="lock">
+    Once uploaded, content at a CID never changes
+  </Card>
+  <Card title="Decentralization" icon="network-wired">
+    Data can be pinned and served by multiple nodes
+  </Card>
+</CardGroup>
+
+## Onchain records
+
+The CID is posted to the blockchain via smart contract:
+
+```typescript
+import { personalSpace, Graph } from '@geoprotocol/geo-sdk';
+
+// Create ops
+const { ops } = Graph.createEntity({ name: 'Test' });
+
+// Get calldata for onchain transaction
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Test edit',
+  spaceId: 'your-space-id',
+  ops,
+  author: 'your-personal-space-id',
+});
+
+// Submit transaction
+const txHash = await walletClient.sendTransaction({
+  to,
+  data: calldata,
+});
+```
+
+The smart contract:
+- Records the IPFS CID
+- Associates it with a space ID
+- Emits events for the indexer
+- Validates permissions (for DAO spaces)
+
+## Complete publishing flow
+
+Here's a complete example of the full flow:
+
+```typescript
+import { 
+  Graph, 
+  personalSpace, 
+  getSmartAccountWalletClient 
+} from '@geoprotocol/geo-sdk';
+import { createPublicClient, http } from 'viem';
+
+// 1. Create ops
+const { ops, id: entityId } = Graph.createEntity({
+  name: 'Test Entity',
+  description: 'Created via SDK',
+  values: [
+    {
+      property: somePropertyId,
+      type: 'text',
+      value: 'Some value',
+    },
+  ],
+});
+
+console.log(`Created ${ops.length} operations`);
+
+// 2. Publish to IPFS and get calldata
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Add test entity',
+  spaceId: 'your-space-id',
+  ops,
+  author: 'your-personal-space-id',
+  network: 'TESTNET',
+});
+
+console.log('IPFS CID:', cid);
+console.log('Edit ID:', editId);
+
+// 3. Submit transaction onchain
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+
+console.log('Transaction hash:', txHash);
+
+// 4. Wait for confirmation
+const publicClient = createPublicClient({
+  transport: http('https://rpc-test.geobrowser.io'),
+});
+
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+
+console.log('Successfully published edit to space');
+```
+
+## Batching operations
+
+Group multiple changes into a single edit for atomicity:
+
+```typescript
+import { Graph, type Op } from '@geoprotocol/geo-sdk';
+
+const ops: Array<Op> = [];
+
+// Create multiple entities
+const { ops: ops1 } = Graph.createEntity({ name: 'Entity 1' });
+ops.push(...ops1);
+
+const { ops: ops2 } = Graph.createEntity({ name: 'Entity 2' });
+ops.push(...ops2);
+
+const { ops: ops3 } = Graph.createEntity({ name: 'Entity 3' });
+ops.push(...ops3);
+
+// Update an existing entity
+const { ops: ops4 } = Graph.updateEntity({
+  id: existingEntityId,
+  name: 'Updated name',
+});
+ops.push(...ops4);
+
+// Publish all changes in a single edit
+const result = await personalSpace.publishEdit({
+  name: 'Batch update: add 3 entities and update 1',
+  spaceId: 'your-space-id',
+  ops,
+  author: 'your-personal-space-id',
+});
+```
+
+<Note>
+Batching operations is more efficient and ensures that all changes are applied atomically.
+</Note>
+
+## Governance and edits
+
+In DAO spaces, edits require proposal and voting:
+
+```typescript
+import { daoSpace, Graph } from '@geoprotocol/geo-sdk';
+
+// Create ops
+const { ops } = Graph.createEntity({ name: 'Community Resource' });
+
+// Propose the edit (doesn't apply immediately)
+const { editId, cid, proposalId, to, calldata } = await daoSpace.proposeEdit({
+  name: 'Add community resource',
+  ops,
+  author: 'your-personal-space-id',
+  daoSpaceAddress: '0x...',
+  callerSpaceId: '0x...',
+  daoSpaceId: '0x...',
+});
+
+// Submit proposal
+await walletClient.sendTransaction({ to, data: calldata });
+
+// Later: Vote on the proposal
+const voteResult = daoSpace.voteProposal({
+  authorSpaceId: 'your-space-id',
+  spaceId: 'dao-space-id',
+  proposalId: proposalId,
+  vote: 'YES',
+});
+
+await walletClient.sendTransaction({ 
+  to: voteResult.to, 
+  data: voteResult.calldata 
+});
+```
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Use descriptive names" icon="tag">
+    Give edits clear names explaining what changed and why
+  </Card>
+  <Card title="Batch related changes" icon="layer-group">
+    Group related ops into a single edit for atomicity
+  </Card>
+  <Card title="Keep edits focused" icon="bullseye">
+    Don't mix unrelated changes in a single edit
+  </Card>
+  <Card title="Verify before publishing" icon="check">
+    Review generated ops before submitting transactions
+  </Card>
+</CardGroup>
+
+## Reference documentation
+
+- [GRC-20 Specification](https://github.com/yanivtal/graph-improvement-proposals/blob/new-ops/grcs/0020-knowledge-graph.md#101-operations-op) - Technical specification for ops and edits
+- [More about entities and knowledge graphs](https://www.geobrowser.io/space/720eb279c64d56735dccd17a2a416ba2/a72654b014fa405bbf1250ba901bc082)
+
+## Related concepts
+
+- [Spaces](/concepts/spaces) - Where edits are published
+- [Entities](/concepts/entities) - What ops modify
+- [Relations](/concepts/relations) - Also created via ops

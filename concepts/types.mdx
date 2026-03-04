@@ -1,0 +1,351 @@
+---
+title: Types
+description: Understanding the type system in The Graph for classifying entities
+---
+
+## What are types?
+
+Types are a classification system in The Graph that define what an entity represents and what properties it should have. Types help organize knowledge and provide structure to the graph.
+
+<Info>
+Types are themselves entities in The Graph, which means they can have names, descriptions, cover images, and even relations to other entities.
+</Info>
+
+## Type structure
+
+A type consists of:
+
+- **Unique ID** - A globally unique identifier
+- **Name** - A human-readable name (e.g., "Person", "Restaurant", "City")
+- **Description** - Optional explanation of what the type represents
+- **Properties** - A list of property IDs that entities of this type should have
+- **Cover** - Optional cover image
+
+## Creating types
+
+Use the `Graph.createType()` function to create types:
+
+### Basic type
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: typeId, ops } = Graph.createType({
+  name: 'Person',
+  description: 'A human being',
+});
+```
+
+### Type with properties
+
+Types typically define which properties entities of that type should have:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// First create some properties
+const { id: namePropertyId } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Full Name',
+});
+
+const { id: agePropertyId } = Graph.createProperty({
+  dataType: 'INTEGER',
+  name: 'Age',
+});
+
+const { id: emailPropertyId } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Email',
+});
+
+// Create a type using these properties
+const { id: personTypeId, ops } = Graph.createType({
+  name: 'Person',
+  description: 'A human being',
+  properties: [namePropertyId, agePropertyId, emailPropertyId],
+});
+```
+
+### Type with cover image
+
+```typescript
+// Create a cover image first
+const { id: imageId, ops: imageOps } = await Graph.createImage({
+  url: 'https://example.com/person-icon.png',
+});
+
+// Create type with cover
+const { id: typeId, ops: typeOps } = Graph.createType({
+  name: 'Person',
+  cover: imageId,
+  properties: [namePropertyId, agePropertyId],
+});
+
+const allOps = [...imageOps, ...typeOps];
+```
+
+## Using types
+
+### Assigning types to entities
+
+When creating an entity, you can assign one or more types:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: entityId, ops } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  values: [
+    {
+      property: agePropertyId,
+      type: 'integer',
+      value: 42,
+    },
+    {
+      property: emailPropertyId,
+      type: 'text',
+      value: 'jane@example.com',
+    },
+  ],
+});
+```
+
+### Multiple types
+
+An entity can have multiple types:
+
+```typescript
+const { id: entityId, ops } = Graph.createEntity({
+  name: 'Dr. Jane Doe',
+  types: [personTypeId, authorTypeId, professorTypeId],
+  // ... values from properties defined in all three types
+});
+```
+
+<Note>
+Multiple types enable rich classification. For example, someone could be both a Person, an Author, and a Professor, inheriting expected properties from all three types.
+</Note>
+
+## Type hierarchies
+
+While The Graph doesn't enforce strict type inheritance, you can model type hierarchies using relations:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// Create a "subtype of" relation property
+const { id: subtypePropertyId, ops: subtypeOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Subtype Of',
+});
+
+// Create base type
+const { id: personTypeId, ops: personOps } = Graph.createType({
+  name: 'Person',
+  properties: [namePropertyId, agePropertyId],
+});
+
+// Create specialized type
+const { id: authorTypeId, ops: authorOps } = Graph.createType({
+  name: 'Author',
+  properties: [namePropertyId, agePropertyId, bibliographyPropertyId],
+  relations: {
+    [subtypePropertyId]: {
+      toEntity: personTypeId,
+    },
+  },
+});
+```
+
+## Complete example
+
+Here's a complete example creating a type system:
+
+```typescript
+import { Graph, type Op } from '@geoprotocol/geo-sdk';
+
+const ops: Array<Op> = [];
+
+// Create properties
+const { id: namePropertyId, ops: nameOps } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Name',
+});
+ops.push(...nameOps);
+
+const { id: cuisinePropertyId, ops: cuisineOps } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Cuisine Type',
+});
+ops.push(...cuisineOps);
+
+const { id: ratingPropertyId, ops: ratingOps } = Graph.createProperty({
+  dataType: 'FLOAT',
+  name: 'Rating',
+});
+ops.push(...ratingOps);
+
+const { id: locationPropertyId, ops: locationOps } = Graph.createProperty({
+  dataType: 'POINT',
+  name: 'Location',
+});
+ops.push(...locationOps);
+
+// Create a Restaurant type
+const { id: restaurantTypeId, ops: typeOps } = Graph.createType({
+  name: 'Restaurant',
+  description: 'A place where meals are prepared and served to customers',
+  properties: [
+    namePropertyId,
+    cuisinePropertyId,
+    ratingPropertyId,
+    locationPropertyId,
+  ],
+});
+ops.push(...typeOps);
+
+// Create a restaurant entity
+const { id: restaurantId, ops: restaurantOps } = Graph.createEntity({
+  name: 'Yum Yum',
+  description: 'A restaurant serving fusion cuisine',
+  types: [restaurantTypeId],
+  values: [
+    {
+      property: cuisinePropertyId,
+      type: 'text',
+      value: 'Fusion',
+    },
+    {
+      property: ratingPropertyId,
+      type: 'float',
+      value: 4.5,
+    },
+    {
+      property: locationPropertyId,
+      type: 'point',
+      lon: -122.4194,
+      lat: 37.7749,
+    },
+  ],
+});
+ops.push(...restaurantOps);
+
+// Publish all ops together
+```
+
+## Type composition
+
+Like all entities in The Graph, types benefit from the compositional model:
+
+<CardGroup cols={2}>
+  <Card title="Shared types" icon="share-nodes">
+    Multiple spaces can reference the same type entity, ensuring consistency across spaces
+  </Card>
+  <Card title="Extended types" icon="puzzle-piece">
+    Different spaces can add additional properties to types, extending them for specific use cases
+  </Card>
+</CardGroup>
+
+### Example: Shared restaurant type
+
+```mermaid
+graph TD
+    A[Restaurant Type Entity] --> B[Space A: City Guide]
+    A --> C[Space B: Health Dept]
+    A --> D[Space C: Reviews]
+    B --> E[Properties: Name, Cuisine, Location]
+    C --> F[Added Property: Health Score]
+    D --> G[Added Property: User Ratings]
+```
+
+<Accordion title="Type composition example">
+  **Space A** creates the base Restaurant type with:
+  - Name (TEXT)
+  - Cuisine (TEXT)
+  - Location (POINT)
+
+  **Space B** extends it for health department use:
+  - Health Score (INTEGER)
+  - Last Inspection (DATE)
+
+  **Space C** extends it for user reviews:
+  - Average Rating (FLOAT)
+  - Review Count (INTEGER)
+
+  Each space can use its own view of what a Restaurant should be, while all referencing the same base type entity.
+</Accordion>
+
+## System types
+
+The Graph includes some built-in system types:
+
+- **Space** - For space entities
+- **Type** - For type entities themselves
+- **Property** - For property entities
+
+These are used internally but can also be referenced in your own schemas.
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Clear naming" icon="tag">
+    Use descriptive, singular nouns for type names (e.g., "Person" not "People")
+  </Card>
+  <Card title="Focused types" icon="bullseye">
+    Keep types focused on a single concept rather than combining multiple ideas
+  </Card>
+  <Card title="Document properties" icon="file-text">
+    Add descriptions explaining what properties are expected for the type
+  </Card>
+  <Card title="Reuse types" icon="recycle">
+    Reference existing types from other spaces when appropriate
+  </Card>
+</CardGroup>
+
+## Common patterns
+
+### Domain modeling
+
+Types are excellent for domain modeling:
+
+```typescript
+// E-commerce domain
+const productType = Graph.createType({ name: 'Product', properties: [...] });
+const categoryType = Graph.createType({ name: 'Category', properties: [...] });
+const orderType = Graph.createType({ name: 'Order', properties: [...] });
+const customerType = Graph.createType({ name: 'Customer', properties: [...] });
+```
+
+### Geographic modeling
+
+```typescript
+// Geographic entities
+const cityType = Graph.createType({ name: 'City', properties: [...] });
+const countryType = Graph.createType({ name: 'Country', properties: [...] });
+const landmarkType = Graph.createType({ name: 'Landmark', properties: [...] });
+```
+
+### Social networking
+
+```typescript
+// Social graph
+const userType = Graph.createType({ name: 'User', properties: [...] });
+const postType = Graph.createType({ name: 'Post', properties: [...] });
+const commentType = Graph.createType({ name: 'Comment', properties: [...] });
+```
+
+## Validation
+
+While types define expected properties, The Graph doesn't strictly enforce them:
+
+<Note>
+Types serve as schemas and documentation, but entities can have properties not defined in their types, and can omit expected properties. This flexibility supports pluralism and evolving schemas.
+</Note>
+
+## Related concepts
+
+- [Entities](/concepts/entities) - Objects that have types
+- [Properties](/concepts/properties) - Attributes defined by types
+- [Relations](/concepts/relations) - Can also have types

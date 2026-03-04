@@ -1,0 +1,255 @@
+---
+title: Rank
+description: Functions for creating and managing ranked lists in the knowledge graph
+---
+
+This module provides utilities for creating rank entities in the knowledge graph. Ranks represent ordered or weighted lists of entities, supporting both ordinal (ordered) and weighted (scored) ranking systems.
+
+## Functions
+
+### createRank
+
+Creates a rank entity with votes. Supports both ordinal (ordered list) and weighted (scored list) rank types.
+
+```typescript
+function createRank(params: CreateRankParams): CreateRankResult
+```
+
+#### Parameters
+
+<ParamField path="params" type="CreateRankParams" required>
+  An object containing the following properties:
+  
+  <Expandable title="properties">
+    <ParamField path="id" type="Id | string">
+      Optional custom identifier for the rank. If not provided, one will be generated automatically.
+    </ParamField>
+    
+    <ParamField path="name" type="string" required>
+      The name of the rank
+    </ParamField>
+    
+    <ParamField path="description" type="string">
+      Optional description of the rank
+    </ParamField>
+    
+    <ParamField path="rankType" type="RankType" required>
+      The type of rank: `'ORDINAL'` for ordered lists or `'WEIGHTED'` for scored lists
+    </ParamField>
+    
+    <ParamField path="votes" type="Vote[]" required>
+      Array of votes. For ordinal ranks, position is derived from array order. For weighted ranks, each vote includes a numeric value.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="CreateRankResult">
+  An object containing:
+  
+  <Expandable title="properties">
+    <ResponseField name="id" type="Id">
+      The identifier of the created rank entity
+    </ResponseField>
+    
+    <ResponseField name="ops" type="Op[]">
+      Array of operations to be published to IPFS and submitted onchain
+    </ResponseField>
+    
+    <ResponseField name="voteIds" type="Id[]">
+      Array of identifiers for the created vote entities, in the same order as the input votes
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Throws
+
+Throws an error if:
+- Any provided ID is invalid
+- Any `entityId` is duplicated in the votes array (each entity can only be voted once per rank)
+
+#### Example: Ordinal rank
+
+```typescript
+import { Rank } from '@geoprotocol/geo-sdk';
+
+// Create an ordinal rank (ordered list)
+// Position is automatically derived from array order
+const { id, ops, voteIds } = Rank.createRank({
+  name: 'My Favorite Movies',
+  description: 'A ranked list of my favorite movies',
+  rankType: 'ORDINAL',
+  votes: [
+    { entityId: movie1Id },  // 1st place
+    { entityId: movie2Id },  // 2nd place
+    { entityId: movie3Id },  // 3rd place
+  ],
+});
+
+console.log('Rank created:', id);
+console.log('Vote IDs:', voteIds);
+
+// Publish to IPFS and submit onchain
+const { cid } = await Ipfs.publishEdit({ ops });
+```
+
+#### Example: Weighted rank
+
+```typescript
+import { Rank } from '@geoprotocol/geo-sdk';
+
+// Create a weighted rank (scored list)
+const { id, ops, voteIds } = Rank.createRank({
+  name: 'Restaurant Ratings',
+  description: 'My ratings for local restaurants',
+  rankType: 'WEIGHTED',
+  votes: [
+    { entityId: restaurant1Id, value: 4.5 },  // numeric score
+    { entityId: restaurant2Id, value: 3.8 },
+    { entityId: restaurant3Id, value: 4.9 },
+  ],
+});
+
+console.log('Weighted rank created:', id);
+```
+
+#### Example: With custom ID
+
+```typescript
+import { Rank, IdUtils } from '@geoprotocol/geo-sdk';
+
+const rankId = IdUtils.generate();
+
+const { id, ops } = Rank.createRank({
+  id: rankId,  // Use a specific ID
+  name: 'Best Sci-Fi Books',
+  rankType: 'ORDINAL',
+  votes: [
+    { entityId: book1Id },
+    { entityId: book2Id },
+  ],
+});
+
+console.log(id === rankId); // true
+```
+
+## Types
+
+### RankType
+
+The type of ranking system.
+
+```typescript
+type RankType = 'ORDINAL' | 'WEIGHTED'
+```
+
+- `'ORDINAL'` - Ordered list where position is derived from array order. Uses fractional indexing internally.
+- `'WEIGHTED'` - Scored list where each vote has a numeric value representing its weight or score.
+
+### VoteOrdinal
+
+A vote in an ordinal rank with positioning derived from array order.
+
+```typescript
+type VoteOrdinal = {
+  entityId: Id | string;
+}
+```
+
+<ParamField path="entityId" type="Id | string" required>
+  The identifier of the entity being voted for
+</ParamField>
+
+### VoteWeighted
+
+A vote in a weighted rank with a numeric score.
+
+```typescript
+type VoteWeighted = {
+  entityId: Id | string;
+  value: number;
+}
+```
+
+<ParamField path="entityId" type="Id | string" required>
+  The identifier of the entity being voted for
+</ParamField>
+
+<ParamField path="value" type="number" required>
+  The numeric score or weight for this vote
+</ParamField>
+
+### Vote
+
+A union type representing either an ordinal or weighted vote.
+
+```typescript
+type Vote = VoteOrdinal | VoteWeighted
+```
+
+### CreateRankParams
+
+Parameters for creating a rank.
+
+```typescript
+type CreateRankParams = {
+  id?: Id | string;
+  name: string;
+  description?: string;
+  rankType: RankType;
+  votes: Vote[];
+}
+```
+
+### CreateRankResult
+
+The result of creating a rank.
+
+```typescript
+type CreateRankResult = {
+  id: Id;
+  ops: Op[];
+  voteIds: Id[];
+}
+```
+
+## How ordinal ranks work
+
+For ordinal ranks, the SDK automatically generates fractional index strings for positioning. These strings ensure that items can be reordered without reassigning all positions.
+
+```typescript
+const { voteIds } = Rank.createRank({
+  name: 'Top Games',
+  rankType: 'ORDINAL',
+  votes: [
+    { entityId: game1 },  // Gets fractional index like "a0"
+    { entityId: game2 },  // Gets fractional index like "a1"
+    { entityId: game3 },  // Gets fractional index like "a2"
+  ],
+});
+
+// Each vote entity is created with a VOTE_ORDINAL_VALUE property
+// containing its fractional index string
+```
+
+## Validation
+
+All IDs passed to `createRank` are validated. The function will throw an error with a descriptive message if:
+- The `id` parameter is invalid
+- Any `entityId` in votes is invalid
+- The same `entityId` appears multiple times in the votes array
+
+```typescript
+try {
+  Rank.createRank({
+    name: 'Invalid Rank',
+    rankType: 'ORDINAL',
+    votes: [
+      { entityId: 'invalid-id' },  // This will throw
+    ],
+  });
+} catch (error) {
+  console.error(error); // Error: Invalid id: "invalid-id" for `entityId` in `votes` in `createRank`
+}
+```

@@ -1,0 +1,205 @@
+---
+title: Contracts
+description: Contract addresses and constants for Geo network smart contracts
+---
+
+The Geo SDK provides contract addresses for all protocol smart contracts deployed on Geo Mainnet and Testnet.
+
+## Usage
+
+```typescript
+import { MAINNET, TESTNET } from '@geoprotocol/geo-sdk/contracts';
+
+// Use testnet addresses
+const daoFactory = TESTNET.DAO_FACTORY_ADDRESS;
+
+// Use mainnet addresses
+const spacePlugin = MAINNET.SPACE_PLUGIN_REPO_ADDRESS;
+```
+
+## Mainnet addresses
+
+Contract addresses deployed on Geo Mainnet (chain ID: 80451).
+
+### MAINNET.SPACE_PLUGIN_REPO_ADDRESS
+
+Plugin repository for the Space plugin.
+
+```typescript
+const address = '0xd9559df98e4103CDf0A119d4bff1537B383E462c';
+```
+
+### MAINNET.PERSONAL_SPACE_ADMIN_PLUGIN_REPO_ADDRESS
+
+Plugin repository for the Personal Space Admin plugin.
+
+```typescript
+const address = '0xa00870c6501349E126E71Dc1705fBaa2B5aeac0d';
+```
+
+### MAINNET.GOVERNANCE_PLUGIN_REPO_ADDRESS
+
+Plugin repository for the Governance plugin.
+
+```typescript
+const address = '0x81A45db7E303eED5D8e0B84b39d96DBa23192Eab';
+```
+
+### MAINNET.DAO_FACTORY_ADDRESS
+
+Factory contract for creating DAOs.
+
+```typescript
+const address = '0x9012fcc278a860B66e644cE491a1CbabFBb34a72';
+```
+
+### MAINNET.ENS_REGISTRY_ADDRESS
+
+ENS registry contract for name resolution.
+
+```typescript
+const address = '0x81C575f78903F8aC1FD73dEC06d20ffdC51c9b4E';
+```
+
+### MAINNET.PLUGIN_SETUP_PROCESSOR_ADDRESS
+
+Processor for installing and updating plugins.
+
+```typescript
+const address = '0xfcC0Aba63c1F1f887099EAB0d1A624A5B7A82Fc2';
+```
+
+## Testnet addresses
+
+Contract addresses deployed on Geo Testnet (chain ID: 19411).
+
+### TESTNET.SPACE_PLUGIN_REPO_ADDRESS
+
+Plugin repository for the Space plugin.
+
+```typescript
+const address = '0xE6eE188B3CDfBCA60152B1cC99BAafCf83bE57BE';
+```
+
+### TESTNET.PERSONAL_SPACE_ADMIN_PLUGIN_REPO_ADDRESS
+
+Plugin repository for the Personal Space Admin plugin.
+
+```typescript
+const address = '0xc368129A081aE3d3dbB0C6DeC408FbB097b73aE2';
+```
+
+### TESTNET.GOVERNANCE_PLUGIN_REPO_ADDRESS
+
+Plugin repository for the Governance plugin.
+
+```typescript
+const address = '0x94A8FB48258E1094aa71fBc9F33196B7A9fFfb4f';
+```
+
+### TESTNET.DAO_FACTORY_ADDRESS
+
+Factory contract for creating DAOs.
+
+```typescript
+const address = '0xb138AE700C352BB1aC75688e8ceCB98CDDaa7F09';
+```
+
+### TESTNET.DAO_SPACE_FACTORY_ADDRESS
+
+Factory contract for creating DAO spaces.
+
+```typescript
+const address = '0x19f56F9Ed2c2ED2B5884668E392DcA4396F7feBd';
+```
+
+### TESTNET.ENS_REGISTRY_ADDRESS
+
+ENS registry contract for name resolution.
+
+```typescript
+const address = '0xD065A680075d0e27777bAa63CFFf17e1713a19Df';
+```
+
+### TESTNET.PLUGIN_SETUP_PROCESSOR_ADDRESS
+
+Processor for installing and updating plugins.
+
+```typescript
+const address = '0x3C9be4b42B313318091344A261DCDCd02DCd5736';
+```
+
+### TESTNET.SPACE_REGISTRY_ADDRESS
+
+Registry contract for space discovery and lookup.
+
+```typescript
+const address = '0xB01683b2f0d38d43fcD4D9aAB980166988924132';
+```
+
+## Constants
+
+### EMPTY_SPACE_ID
+
+Constant representing an empty or null space ID.
+
+```typescript
+const EMPTY_SPACE_ID = '0x00000000000000000000000000000000';
+```
+
+## Example usage
+
+### Creating a DAO
+
+```typescript
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+import { DaoFactoryAbi } from '@geoprotocol/geo-sdk/abis';
+
+const daoFactoryAddress = TESTNET.DAO_FACTORY_ADDRESS;
+
+// Use with viem
+const hash = await walletClient.writeContract({
+  address: daoFactoryAddress,
+  abi: DaoFactoryAbi,
+  functionName: 'createDao',
+  args: [/* ... */],
+});
+```
+
+### Reading from Space Registry
+
+```typescript
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+
+const registryAddress = TESTNET.SPACE_REGISTRY_ADDRESS;
+
+// Use with viem
+const spaceData = await publicClient.readContract({
+  address: registryAddress,
+  abi: SpaceRegistryAbi,
+  functionName: 'getSpace',
+  args: [spaceId],
+});
+```
+
+## Plugin architecture
+
+The Geo protocol uses a plugin-based architecture built on the Aragon OSx framework:
+
+- **Plugin repositories**: Store plugin versions and metadata
+- **Plugin setup processor**: Handles installation and updates of plugins on DAOs
+- **Space plugin**: Core plugin for managing knowledge graph spaces
+- **Personal Space Admin**: Plugin for personal space management
+- **Governance plugin**: Plugin for decentralized governance of spaces
+
+## Network information
+
+| Network | Chain ID | RPC URL |
+|---------|----------|----------|
+| Mainnet | 80451 | `https://rpc-geo-genesis-h0q2s21xx8.t.conduit.xyz` |
+| Testnet | 19411 | `https://rpc-geo-test-zc16z3tcvf.t.conduit.xyz` |
+
+<Note>
+All addresses are checksummed according to EIP-55.
+</Note>

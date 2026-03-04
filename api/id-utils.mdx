@@ -1,0 +1,367 @@
+---
+title: IdUtils
+description: Utility functions for working with knowledge graph identifiers
+---
+
+This module provides utility functions for working with knowledge graph identifiers in TypeScript, including generation, validation, conversion, and encoding.
+
+## Functions
+
+### generate
+
+Generates a globally unique knowledge graph identifier.
+
+```typescript
+function generate(): Id
+```
+
+#### Returns
+
+<ResponseField name="result" type="Id">
+  A dashless v4 UUID (32 hex characters without dashes)
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const id = IdUtils.generate();
+console.log(id); // Example: "9253981779894083ab80e9c2b2b66669"
+```
+
+---
+
+### assertValid
+
+Validates an identifier and throws an error if invalid.
+
+```typescript
+function assertValid(id: string, sourceHint?: string): void
+```
+
+#### Parameters
+
+<ParamField path="id" type="string" required>
+  The identifier string to validate
+</ParamField>
+
+<ParamField path="sourceHint" type="string">
+  Optional hint for error messages indicating where the ID came from
+</ParamField>
+
+#### Throws
+
+Throws an error if the ID is invalid, with an optional source hint for debugging.
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+// Valid ID - no error
+IdUtils.assertValid('9253981779894083ab80e9c2b2b66669');
+
+// Invalid ID - throws error
+try {
+  IdUtils.assertValid('invalid-id', 'entityId parameter');
+} catch (error) {
+  console.error(error); // Error: Invalid id: "invalid-id" for entityId parameter
+}
+```
+
+---
+
+### isValid
+
+Checks if a string is a valid knowledge graph identifier.
+
+```typescript
+function isValid(id: string): boolean
+```
+
+#### Parameters
+
+<ParamField path="id" type="string" required>
+  The identifier string to check
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="boolean">
+  `true` if the ID is valid, `false` otherwise
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const valid = IdUtils.isValid('9253981779894083ab80e9c2b2b66669');
+console.log(valid); // true
+
+const invalid = IdUtils.isValid('not-a-valid-id');
+console.log(invalid); // false
+```
+
+---
+
+### toBytes
+
+Converts an identifier to a byte array (Uint8Array).
+
+```typescript
+function toBytes(id: Id | string): Uint8Array
+```
+
+#### Parameters
+
+<ParamField path="id" type="Id | string" required>
+  The identifier to convert
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="Uint8Array">
+  The ID as a 16-byte array
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const id = IdUtils.generate();
+const bytes = IdUtils.toBytes(id);
+console.log(bytes); // Uint8Array(16) [ ... ]
+```
+
+---
+
+### fromBytes
+
+Converts a byte array to an identifier.
+
+```typescript
+function fromBytes(bytes: Uint8Array): Id
+```
+
+#### Parameters
+
+<ParamField path="bytes" type="Uint8Array" required>
+  The 16-byte array to convert
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="Id">
+  The identifier as a dashless UUID string
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const id = IdUtils.generate();
+const bytes = IdUtils.toBytes(id);
+const restored = IdUtils.fromBytes(bytes);
+console.log(id === restored); // true
+```
+
+---
+
+### toGrcId
+
+Converts a local string identifier to a GRC-20 identifier (Uint8Array).
+
+```typescript
+function toGrcId(id: Id | string): GrcId
+```
+
+#### Parameters
+
+<ParamField path="id" type="Id | string" required>
+  The identifier to convert
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="GrcId">
+  The GRC-20 compatible identifier as a Uint8Array
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const id = IdUtils.generate();
+const grcId = IdUtils.toGrcId(id);
+// Use grcId with GRC-20 protocol functions
+```
+
+---
+
+### toBase64
+
+Converts an identifier to Base64 encoding.
+
+```typescript
+function toBase64(id: Id): IdBase64
+```
+
+#### Parameters
+
+<ParamField path="id" type="Id" required>
+  The identifier to encode
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="IdBase64">
+  The Base64 encoded identifier
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const id = IdUtils.generate();
+const base64 = IdUtils.toBase64(id);
+console.log(base64); // Example: "kk45F3eJQIOrgOnCsrZmaQ=="
+```
+
+---
+
+### fromBase64
+
+Decodes a Base64 encoded identifier back to an Id.
+
+```typescript
+function fromBase64(id: IdBase64): Id
+```
+
+#### Parameters
+
+<ParamField path="id" type="IdBase64" required>
+  The Base64 encoded identifier
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="Id">
+  The decoded identifier
+</ResponseField>
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const id = IdUtils.generate();
+const base64 = IdUtils.toBase64(id);
+const decoded = IdUtils.fromBase64(base64);
+console.log(id === decoded); // true
+```
+
+---
+
+### isValidBase64
+
+Checks if a string is a valid Base64 encoded identifier.
+
+```typescript
+function isValidBase64(id: string): boolean
+```
+
+#### Parameters
+
+<ParamField path="id" type="string" required>
+  The string to validate
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="boolean">
+  `true` if the string is a valid Base64 encoded ID, `false` otherwise
+</ResponseField>
+
+---
+
+### toInt64
+
+Validates and converts a number or bigint to a bigint for int64 values.
+
+```typescript
+function toInt64(value: bigint | number, sourceHint?: string): bigint
+```
+
+#### Parameters
+
+<ParamField path="value" type="bigint | number" required>
+  The value to convert. If already a bigint, returned as-is. If a number, must be a safe integer.
+</ParamField>
+
+<ParamField path="sourceHint" type="string">
+  Optional hint for error messages indicating where the value came from
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="bigint">
+  The value as a bigint
+</ResponseField>
+
+#### Throws
+
+Throws an error if:
+- The number is not an integer
+- The number is NaN or Infinity
+- The number is outside the safe integer range
+
+#### Example
+
+```typescript
+import { IdUtils } from '@geoprotocol/geo-sdk';
+
+const bigintValue = IdUtils.toInt64(12345);
+console.log(bigintValue); // 12345n
+
+const alreadyBigint = IdUtils.toInt64(12345n);
+console.log(alreadyBigint); // 12345n
+
+// Use sourceHint for better error messages
+try {
+  IdUtils.toInt64(1.5, 'score parameter');
+} catch (error) {
+  console.error(error); // Error: Value 1.5 is not a valid integer for score parameter
+}
+```
+
+## Types
+
+### Id
+
+A branded type representing a knowledge graph identifier (dashless UUID).
+
+```typescript
+type Id = string & Brand<'Id'>
+```
+
+### GrcId
+
+A GRC-20 protocol identifier (Uint8Array).
+
+```typescript
+type GrcId = Uint8Array
+```
+
+### IdBase64
+
+A branded type for Base64 encoded identifiers.
+
+```typescript
+type IdBase64 = string & Brand<'IdBase64'>
+```

@@ -1,0 +1,271 @@
+---
+title: ABIs
+description: Contract ABIs for interacting with Geo protocol smart contracts
+---
+
+The Geo SDK exports ABIs for all protocol smart contracts. Use these with viem or other Ethereum libraries to interact with contracts.
+
+## Usage
+
+```typescript
+import {
+  SpaceAbi,
+  DaoAbi,
+  SpaceRegistryAbi,
+  // ... other ABIs
+} from '@geoprotocol/geo-sdk/abis';
+
+// Use with viem
+import { createPublicClient, http } from 'viem';
+
+const client = createPublicClient({
+  chain: /* ... */,
+  transport: http(),
+});
+
+const result = await client.readContract({
+  address: '0x...',
+  abi: SpaceAbi,
+  functionName: 'publishEdits',
+  args: [editsContentUri, editsMetadata],
+});
+```
+
+## Available ABIs
+
+### SpaceAbi
+
+ABI for the Space plugin contract. The Space plugin is the core contract for managing knowledge graph data.
+
+```typescript
+import { SpaceAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+#### Key functions
+
+- `publishEdits(string _editsContentUri, bytes _editsMetadata)` - Publish knowledge graph edits
+- `flagContent(string _flagContentUri)` - Flag content for moderation
+- `acceptSubspace(address _subspaceDao)` - Accept a subspace proposal
+- `removeSubspace(address _subspaceDao)` - Remove a subspace
+- `setPayer(address _payer)` - Set the transaction payer
+
+#### Key events
+
+- `EditsPublished(address dao, string editsContentUri, bytes editsMetadata)` - Emitted when edits are published
+- `ContentFlagged(address dao, string flagContentUri)` - Emitted when content is flagged
+- `SubspaceAccepted(address dao, address subspaceDao)` - Emitted when a subspace is accepted
+
+### DaoAbi
+
+ABI for the DAO (Aragon OSx) contract.
+
+```typescript
+import { DaoAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### DaoSpaceAbi
+
+ABI for the DAO Space contract that combines DAO and Space functionality.
+
+```typescript
+import { DaoSpaceAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### DaoSpaceFactoryAbi
+
+ABI for the DAO Space Factory contract used to create new DAO spaces.
+
+```typescript
+import { DaoSpaceFactoryAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### SpaceRegistryAbi
+
+ABI for the Space Registry contract that tracks all spaces.
+
+```typescript
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### GovernanceSetupAbi
+
+ABI for the Governance plugin setup contract.
+
+```typescript
+import { GovernanceSetupAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### MainVotingAbi
+
+ABI for the Main Voting plugin contract.
+
+```typescript
+import { MainVotingAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### MemberAccessAbi
+
+ABI for the Member Access plugin contract.
+
+```typescript
+import { MemberAccessAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### PersonalSpaceAdminAbi
+
+ABI for the Personal Space Admin plugin contract.
+
+```typescript
+import { PersonalSpaceAdminAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### PersonalSpaceAdminSetupAbi
+
+ABI for the Personal Space Admin plugin setup contract.
+
+```typescript
+import { PersonalSpaceAdminSetupAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### PluginSetupProcessorAbi
+
+ABI for the Plugin Setup Processor contract that handles plugin installation.
+
+```typescript
+import { PluginSetupProcessorAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+### SpaceSetupAbi
+
+ABI for the Space plugin setup contract.
+
+```typescript
+import { SpaceSetupAbi } from '@geoprotocol/geo-sdk/abis';
+```
+
+## Example: Publishing edits
+
+```typescript
+import { SpaceAbi } from '@geoprotocol/geo-sdk/abis';
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+import { getSmartAccountWalletClient, Ipfs, Graph } from '@geoprotocol/geo-sdk';
+
+// Create entity
+const { id, ops } = Graph.createEntity({
+  name: 'San Francisco',
+  values: [
+    {
+      property: 'description-id',
+      type: 'text',
+      value: 'A city in California',
+    },
+  ],
+});
+
+// Publish to IPFS
+const { cid, calldata } = await Ipfs.publishEdit({
+  ops,
+  spaceId: 'your-space-id',
+  daoAddress: 'your-dao-address',
+  network: 'TESTNET',
+});
+
+// Submit transaction
+const smartAccount = await getSmartAccountWalletClient({
+  privateKey: '0x...',
+});
+
+const hash = await smartAccount.writeContract({
+  address: 'your-space-plugin-address',
+  abi: SpaceAbi,
+  functionName: 'publishEdits',
+  args: calldata,
+});
+
+console.log('Transaction hash:', hash);
+```
+
+## Example: Reading space data
+
+```typescript
+import { SpaceAbi } from '@geoprotocol/geo-sdk/abis';
+import { createPublicClient, http } from 'viem';
+
+const publicClient = createPublicClient({
+  chain: /* your chain config */,
+  transport: http('https://rpc-geo-test-zc16z3tcvf.t.conduit.xyz'),
+});
+
+const dao = await publicClient.readContract({
+  address: 'your-space-plugin-address',
+  abi: SpaceAbi,
+  functionName: 'dao',
+});
+
+const paymentManager = await publicClient.readContract({
+  address: 'your-space-plugin-address',
+  abi: SpaceAbi,
+  functionName: 'paymentManager',
+});
+
+console.log('DAO address:', dao);
+console.log('Payment manager:', paymentManager);
+```
+
+## Example: Listening to events
+
+```typescript
+import { SpaceAbi } from '@geoprotocol/geo-sdk/abis';
+import { createPublicClient, http } from 'viem';
+
+const publicClient = createPublicClient({
+  chain: /* your chain config */,
+  transport: http(),
+});
+
+// Watch for EditsPublished events
+const unwatch = publicClient.watchContractEvent({
+  address: 'your-space-plugin-address',
+  abi: SpaceAbi,
+  eventName: 'EditsPublished',
+  onLogs: (logs) => {
+    logs.forEach((log) => {
+      console.log('Edits published:', {
+        dao: log.args.dao,
+        contentUri: log.args.editsContentUri,
+        metadata: log.args.editsMetadata,
+      });
+    });
+  },
+});
+
+// Stop watching
+// unwatch();
+```
+
+## Type safety
+
+All ABIs are exported with TypeScript `as const` assertions, providing full type safety when used with viem:
+
+```typescript
+import { SpaceAbi } from '@geoprotocol/geo-sdk/abis';
+import { createPublicClient } from 'viem';
+
+const client = createPublicClient(/* ... */);
+
+// TypeScript knows all available functions and their parameters
+const result = await client.readContract({
+  address: '0x...',
+  abi: SpaceAbi,
+  functionName: 'publishEdits', // autocomplete works!
+  args: [/* typed parameters */],
+});
+```
+
+## Contract addresses
+
+To get the deployed addresses for these contracts, see the [Contracts](/api/contracts) reference.
+
+<Note>
+All ABIs are compatible with viem, ethers.js, web3.js, and other Ethereum libraries.
+</Note>

@@ -1,0 +1,371 @@
+---
+title: DAO spaces
+description: Working with DAO spaces, proposals, and voting in The Graph
+---
+
+## Overview
+
+DAO spaces are collaborative spaces owned by multiple editors. Unlike personal spaces, DAO spaces require governance votes to publish data and make changes.
+
+## Key concepts
+
+### Editors vs members
+
+- **Editors**: Can vote on proposals and create proposals
+- **Members**: Can create proposals but cannot vote
+
+### Voting modes
+
+DAO spaces support two voting modes:
+
+<Tabs>
+  <Tab title="STANDARD">
+    Standard voting requires a percentage threshold of approval:
+    - All proposals go through full voting
+    - Requires specified percentage approval (e.g., 50%)
+    - Voting period defined by `durationInDays`
+  </Tab>
+  <Tab title="FAST">
+    Fast-path voting allows quick execution for certain actions:
+    - Valid fast-path actions can auto-execute with enough votes
+    - Requires flat threshold (e.g., 3 editors)
+    - Publishing edits is a valid fast-path action
+    - Falls back to standard voting if threshold not met
+  </Tab>
+</Tabs>
+
+### Proposal actions
+
+Proposals can contain multiple on-chain actions:
+- **Publish**: Publish an edit to the space
+- **Add/remove editors**: Modify who can vote
+- **Add/remove members**: Modify who can propose
+- **Custom contract calls**: Execute arbitrary on-chain actions
+
+## Creating a DAO space
+
+```typescript
+import { daoSpace, getWalletClient } from '@geoprotocol/geo-sdk';
+
+const walletClient = await getWalletClient({
+  privateKey: addressPrivateKey,
+});
+
+// Create a DAO space with voting settings
+const { to, calldata, spaceEntityId, cid } = await daoSpace.createSpace({
+  name: 'My DAO Space',
+  votingSettings: {
+    slowPathPercentageThreshold: 50,  // 50% approval for standard voting
+    fastPathFlatThreshold: 3,         // 3 editors for fast-path
+    quorum: 2,                        // minimum 2 editors must vote
+    durationInDays: 7,                // 7 day voting period
+  },
+  initialEditorSpaceIds: [
+    '0x01234567890abcdef01234567890abcd',  // bytes16 hex format
+    '0xabcdef01234567890abcdef012345678',
+  ],
+  initialMemberSpaceIds: [  // optional
+    '0x11111111111111111111111111111111',
+  ],
+  author: 'your-personal-space-id',
+  network: 'TESTNET',
+});
+
+// Submit the transaction
+const txHash = await walletClient.sendTransaction({
+  to,
+  data: calldata,
+});
+
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+
+console.log('DAO space created!');
+console.log('Space entity ID:', spaceEntityId);
+console.log('Initial edit CID:', cid);
+```
+
+<Note>
+Editor and member space IDs must be in bytes16 hex format (0x followed by 32 hex characters).
+</Note>
+
+## Proposing an edit
+
+To publish data to a DAO space, you must create a proposal:
+
+```typescript
+import { Graph, daoSpace } from '@geoprotocol/geo-sdk';
+
+// Create some ops
+const { ops } = Graph.createEntity({
+  name: 'New Entity',
+  description: 'Created via DAO proposal',
+});
+
+// Create a proposal to publish the edit
+const { editId, cid, to, calldata, proposalId } = await daoSpace.proposeEdit({
+  name: 'Add new entity',
+  ops,
+  author: 'your-personal-space-id',
+  daoSpaceAddress: '0xDAOSpaceContractAddress',
+  callerSpaceId: '0xYourBytes16SpaceId',      // your personal space ID
+  daoSpaceId: '0xDAOBytes16SpaceId',          // the DAO space ID
+  votingMode: 'FAST',                         // or 'STANDARD'
+  network: 'TESTNET',
+});
+
+// Submit the proposal transaction
+const txHash = await walletClient.sendTransaction({
+  to,
+  data: calldata,
+});
+
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+
+console.log('Proposal created!');
+console.log('Proposal ID:', proposalId);
+console.log('Edit CID:', cid);
+```
+
+<Warning>
+`callerSpaceId` must be your personal space ID in bytes16 hex format. `daoSpaceId` must be the DAO space ID.
+</Warning>
+
+## Voting on proposals
+
+Editors can vote on proposals:
+
+```typescript
+import { daoSpace } from '@geoprotocol/geo-sdk';
+
+const { to, calldata } = daoSpace.voteProposal({
+  authorSpaceId: '0xYourBytes16SpaceId',  // your personal space ID
+  spaceId: '0xDAOBytes16SpaceId',         // the DAO space ID
+  proposalId: '0xProposalBytes16Id',      // the proposal ID
+  vote: 'YES',                            // 'YES', 'NO', or 'ABSTAIN'
+});
+
+// Submit the vote transaction
+const txHash = await walletClient.sendTransaction({
+  to,
+  data: calldata,
+});
+
+await publicClient.waitForTransactionReceipt({ hash: txHash });
+console.log('Vote submitted!');
+```
+
+### Vote options
+
+- **YES**: Vote in favor of the proposal
+- **NO**: Vote against the proposal
+- **ABSTAIN**: Abstain from voting (counts toward quorum)
+
+## Proposal execution
+
+### Fast-path execution
+
+With `FAST` voting mode, proposals can auto-execute if:
+1. The action is a valid fast-path action (like `publish`)
+2. Enough editors vote YES (meets `fastPathFlatThreshold`)
+3. Votes are submitted
+
+```typescript
+// Proposal with FAST voting and valid fast-path action
+const { proposalId, to, calldata } = await daoSpace.proposeEdit({
+  name: 'Fast-path edit',
+  ops,
+  author: 'your-space-id',
+  daoSpaceAddress: '0xDAOAddress',
+  callerSpaceId: '0xYourSpaceId',
+  daoSpaceId: '0xDAOSpaceId',
+  votingMode: 'FAST',  // Enable fast-path
+});
+
+// If 3 editors vote YES (and fastPathFlatThreshold is 3),
+// the proposal will auto-execute
+```
+
+### Standard execution
+
+Standard proposals require manual execution after voting:
+1. Create proposal
+2. Editors vote during voting period
+3. After period ends, anyone can execute if approved
+
+## Proposing membership changes
+
+### Add an editor
+
+```typescript
+import { daoSpace } from '@geoprotocol/geo-sdk';
+
+const { to, calldata, proposalId } = daoSpace.proposeAddMember({
+  newMemberSpaceId: '0xNewEditorBytes16SpaceId',
+  memberType: 'EDITOR',
+  callerSpaceId: '0xYourBytes16SpaceId',
+  daoSpaceAddress: '0xDAOSpaceAddress',
+  daoSpaceId: '0xDAOBytes16SpaceId',
+  votingMode: 'STANDARD',
+});
+
+// Submit transaction
+const txHash = await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Remove an editor
+
+```typescript
+const { to, calldata, proposalId } = daoSpace.proposeRemoveMember({
+  memberSpaceId: '0xEditorToRemoveBytes16SpaceId',
+  memberType: 'EDITOR',
+  callerSpaceId: '0xYourBytes16SpaceId',
+  daoSpaceAddress: '0xDAOSpaceAddress',
+  daoSpaceId: '0xDAOBytes16SpaceId',
+  votingMode: 'STANDARD',
+});
+
+// Submit transaction
+const txHash = await walletClient.sendTransaction({ to, data: calldata });
+```
+
+### Request membership
+
+Non-editors can request to join as an editor or member:
+
+```typescript
+const { to, calldata, proposalId } = daoSpace.proposeRequestMembership({
+  requestingSpaceId: '0xYourBytes16SpaceId',
+  memberType: 'EDITOR',  // or 'MEMBER'
+  daoSpaceAddress: '0xDAOSpaceAddress',
+  daoSpaceId: '0xDAOBytes16SpaceId',
+  votingMode: 'STANDARD',
+});
+
+// Submit transaction
+const txHash = await walletClient.sendTransaction({ to, data: calldata });
+```
+
+## Complete example
+
+Here's a complete example showing the full DAO workflow:
+
+```typescript
+import { createPublicClient, http } from 'viem';
+import {
+  Graph,
+  daoSpace,
+  getWalletClient,
+  TESTNET_RPC_URL,
+} from '@geoprotocol/geo-sdk';
+
+const walletClient = await getWalletClient({
+  privateKey: addressPrivateKey,
+});
+
+const publicClient = createPublicClient({
+  transport: http(TESTNET_RPC_URL),
+});
+
+// Step 1: Create a DAO space
+const { to: createTo, calldata: createCalldata, spaceEntityId } =
+  await daoSpace.createSpace({
+    name: 'My Collaborative Space',
+    votingSettings: {
+      slowPathPercentageThreshold: 50,
+      fastPathFlatThreshold: 2,
+      quorum: 1,
+      durationInDays: 3,
+    },
+    initialEditorSpaceIds: [
+      '0x01234567890abcdef01234567890abcd',
+      '0xabcdef01234567890abcdef012345678',
+    ],
+    author: 'your-space-id',
+  });
+
+const createTxHash = await walletClient.sendTransaction({
+  to: createTo,
+  data: createCalldata,
+});
+
+await publicClient.waitForTransactionReceipt({ hash: createTxHash });
+console.log('DAO space created with entity ID:', spaceEntityId);
+
+// Step 2: Create a proposal to publish an edit
+const { ops } = Graph.createEntity({
+  name: 'Collaborative Entity',
+  description: 'Created by the DAO',
+});
+
+const {
+  to: proposeTo,
+  calldata: proposeCalldata,
+  proposalId,
+} = await daoSpace.proposeEdit({
+  name: 'Add collaborative entity',
+  ops,
+  author: 'your-space-id',
+  daoSpaceAddress: '0xDAOAddress',  // from createSpace receipt
+  callerSpaceId: '0xYourSpaceId',
+  daoSpaceId: '0xDAOSpaceId',       // from createSpace
+  votingMode: 'FAST',
+});
+
+const proposeTxHash = await walletClient.sendTransaction({
+  to: proposeTo,
+  data: proposeCalldata,
+});
+
+await publicClient.waitForTransactionReceipt({ hash: proposeTxHash });
+console.log('Proposal created:', proposalId);
+
+// Step 3: Vote on the proposal
+const { to: voteTo, calldata: voteCalldata } = daoSpace.voteProposal({
+  authorSpaceId: '0xYourSpaceId',
+  spaceId: '0xDAOSpaceId',
+  proposalId,
+  vote: 'YES',
+});
+
+const voteTxHash = await walletClient.sendTransaction({
+  to: voteTo,
+  data: voteCalldata,
+});
+
+await publicClient.waitForTransactionReceipt({ hash: voteTxHash });
+console.log('Vote submitted!');
+
+// With FAST mode and sufficient votes, the proposal executes automatically
+```
+
+## Best practices
+
+<Steps>
+  <Step title="Use fast-path for publishing">
+    Set `votingMode: 'FAST'` for edit proposals to enable quick execution
+  </Step>
+  <Step title="Set appropriate thresholds">
+    Balance security with efficiency when setting voting thresholds
+  </Step>
+  <Step title="Include clear proposal names">
+    Use descriptive names for proposals to help editors understand what they're voting on
+  </Step>
+  <Step title="Track proposal IDs">
+    Store proposal IDs to monitor voting status and execution
+  </Step>
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Publishing edits" icon="cloud-arrow-up" href="/guides/publishing-edits">
+    Learn about the publishing process
+  </Card>
+  <Card title="Personal spaces" icon="user" href="/guides/personal-spaces">
+    Compare with simpler personal spaces
+  </Card>
+</CardGroup>

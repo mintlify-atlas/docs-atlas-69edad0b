@@ -1,0 +1,148 @@
+---
+title: Introduction
+description: Overview of Geo SDK - A TypeScript SDK for interacting with The Graph's knowledge graph
+---
+
+# Introduction
+
+Geo SDK is a TypeScript library for creating, managing, and publishing data to The Graph's decentralized knowledge graph. It provides a high-level API for working with entities, properties, types, and relations while handling the complex details of encoding, IPFS publishing, and blockchain transactions.
+
+## What is The Graph?
+
+The Graph is a decentralized knowledge graph where data lives both offchain and onchain. Knowledge is organized into **spaces**, **entities**, **properties**, and **relations** that form a semantic network representing real-world information.
+
+### Key concepts
+
+<Card title="Spaces" icon="cube">
+  Spaces are containers for knowledge, similar to databases. Anyone can create a space for a community, project, or individual. Spaces have their own governance and access control.
+</Card>
+
+<Card title="Entities" icon="circle-nodes">
+  Entities represent people, places, ideas, concepts, or anything else. Each entity has a unique identifier and can have multiple properties and types.
+</Card>
+
+<Card title="Properties" icon="tag">
+  Properties define attributes of entities (like "name", "age", "location"). Properties have data types (TEXT, INTEGER, FLOAT, DATE, etc.) that determine what values they can hold.
+</Card>
+
+<Card title="Types" icon="shapes">
+  Types define schemas for entities (like "Person", "Restaurant", "Article"). Types specify which properties an entity should have.
+</Card>
+
+<Card title="Relations" icon="link">
+  Relations describe connections between entities. Relations can have their own properties, making this a property graph model. For example, a "Team Member" relation can include a "joined date" property.
+</Card>
+
+## Data flow
+
+Data in The Graph follows this flow:
+
+<Steps>
+  <Step title="Create ops">
+    Use the SDK to create operations (ops) that describe changes to entities, properties, or relations.
+  </Step>
+  
+  <Step title="Publish to IPFS">
+    Ops are grouped into an "edit" and encoded into a binary format, then published to IPFS for decentralized storage.
+  </Step>
+  
+  <Step title="Submit onchain">
+    The IPFS content identifier (CID) is submitted to the blockchain through the space's governance contract.
+  </Step>
+  
+  <Step title="Index and query">
+    The indexing stack processes the data and exposes it through The Graph's API.
+  </Step>
+</Steps>
+
+## Key features
+
+### High-level API
+
+Create entities, properties, and types with simple function calls. The SDK handles ID generation, validation, and op creation.
+
+```typescript
+import { Graph, Id } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createEntity({
+  name: 'San Francisco',
+  description: 'City in California'
+});
+```
+
+### Type-safe values
+
+Supports multiple data types with TypeScript type safety:
+
+- **TEXT** - String values with optional language
+- **INTEGER** - 64-bit integers
+- **FLOAT** - Floating point numbers
+- **BOOLEAN** - True/false values
+- **DATE, TIME, DATETIME** - ISO 8601 temporal values
+- **POINT** - Geographic coordinates (lon, lat, alt)
+- **DECIMAL** - Arbitrary precision decimals
+- **BYTES** - Raw binary data
+- **EMBEDDING** - Vector embeddings
+- **RELATION** - Links to other entities
+
+### Smart account support
+
+Integrates with Geo's smart account system (Safe + Pimlico) for gasless transactions during the early access period.
+
+```typescript
+import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+```
+
+### Personal and DAO spaces
+
+Create and manage both personal spaces (single owner) and DAO spaces (multi-member governance).
+
+```typescript
+import { personalSpace } from '@geoprotocol/geo-sdk';
+
+const { to, calldata } = personalSpace.createSpace();
+```
+
+## Use cases
+
+<CardGroup cols={2}>
+  <Card title="Knowledge management" icon="book">
+    Build decentralized wikis, documentation systems, and knowledge bases where contributors own their data.
+  </Card>
+  
+  <Card title="Social graphs" icon="users">
+    Create social networks where users control their connections, profiles, and content across applications.
+  </Card>
+  
+  <Card title="Data collaboration" icon="handshake">
+    Enable multiple parties to contribute to shared datasets with transparent governance and provenance.
+  </Card>
+  
+  <Card title="Semantic web applications" icon="globe">
+    Build applications that understand relationships between data and can traverse the knowledge graph.
+  </Card>
+</CardGroup>
+
+## Architecture
+
+The SDK is built with:
+
+- **TypeScript** - Full type safety and IntelliSense support
+- **Viem** - Ethereum interactions and wallet management
+- **Effect** - Functional error handling with Micro
+- **GRC-20** - Graph protocol specification for operations and encoding
+- **IPFS** - Decentralized content storage
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install Geo SDK in your project
+  </Card>
+  
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build your first knowledge graph application
+  </Card>
+</CardGroup>

@@ -1,0 +1,282 @@
+---
+title: Personal spaces
+description: Working with personal spaces in The Graph
+---
+
+## Overview
+
+Personal spaces are owned by a single address and don't require voting for governance. They're the simplest way to publish data to The Graph.
+
+## Creating a personal space
+
+Every address can have one personal space. Creating a space is a simple on-chain transaction:
+
+```typescript
+import { personalSpace, getWalletClient } from '@geoprotocol/geo-sdk';
+
+const walletClient = await getWalletClient({
+  privateKey: addressPrivateKey,
+});
+
+// Get the calldata for creating a personal space
+const { to, calldata } = personalSpace.createSpace();
+
+// Submit the transaction
+const txHash = await walletClient.sendTransaction({
+  account: walletClient.account,
+  to,
+  data: calldata,
+});
+
+await publicClient.waitForTransactionReceipt({ hash: txHash });
+```
+
+<Note>
+You can also create a personal space through the [Geo Genesis browser](https://www.geobrowser.io).
+</Note>
+
+## Checking if a space exists
+
+Before creating a space, check if one already exists for your address:
+
+```typescript
+import { personalSpace } from '@geoprotocol/geo-sdk';
+
+const hasSpace = await personalSpace.hasSpace({
+  address: '0xYourAddress',
+  network: 'TESTNET', // optional, defaults to TESTNET
+});
+
+if (!hasSpace) {
+  // Create the space
+  const { to, calldata } = personalSpace.createSpace();
+  // ...
+}
+```
+
+## Looking up your space ID
+
+After creating a personal space, you need to look up its space ID to publish edits:
+
+```typescript
+import { createPublicClient, http, type Hex } from 'viem';
+import { TESTNET_RPC_URL } from '@geoprotocol/geo-sdk';
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+
+const publicClient = createPublicClient({
+  transport: http(TESTNET_RPC_URL),
+});
+
+const spaceIdHex = (await publicClient.readContract({
+  address: TESTNET.SPACE_REGISTRY_ADDRESS,
+  abi: SpaceRegistryAbi,
+  functionName: 'addressToSpaceId',
+  args: [account.address],
+})) as Hex;
+
+// Convert bytes16 hex to UUID string (without dashes)
+const spaceId = spaceIdHex.slice(2, 34).toLowerCase();
+console.log('spaceId', spaceId);
+```
+
+## Publishing edits
+
+Once you have a personal space, you can publish edits to it:
+
+```typescript
+import { Graph, personalSpace } from '@geoprotocol/geo-sdk';
+
+// Create some ops
+const { ops, id: entityId } = Graph.createEntity({
+  name: 'My Entity',
+  description: 'Created in my personal space',
+});
+
+// Publish to IPFS and get calldata
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Create new entity',
+  spaceId: 'your-space-id',
+  ops,
+  author: 'your-space-id', // your personal space ID
+  network: 'TESTNET',
+});
+
+// Submit on-chain
+const txHash = await walletClient.sendTransaction({
+  account: walletClient.account,
+  to,
+  data: calldata,
+});
+
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+```
+
+<Warning>
+Make sure the `spaceId` and `author` parameters match your personal space ID.
+</Warning>
+
+## Complete example
+
+Here's a complete example that creates a space (if needed) and publishes an edit:
+
+```typescript
+import { createPublicClient, type Hex, http } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import {
+  Graph,
+  personalSpace,
+  getWalletClient,
+  TESTNET_RPC_URL,
+} from '@geoprotocol/geo-sdk';
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+
+const addressPrivateKey = '0xYOUR_PRIVATE_KEY' as `0x${string}`;
+const { address } = privateKeyToAccount(addressPrivateKey);
+
+// Get wallet client
+const walletClient = await getWalletClient({
+  privateKey: addressPrivateKey,
+});
+
+const publicClient = createPublicClient({
+  transport: http(TESTNET_RPC_URL),
+});
+
+// Check if space exists
+const hasSpace = await personalSpace.hasSpace({
+  address: walletClient.account.address,
+});
+
+// Create space if needed
+if (!hasSpace) {
+  console.log('Creating personal space...');
+  const { to, calldata } = personalSpace.createSpace();
+  const txHash = await walletClient.sendTransaction({
+    account: walletClient.account,
+    to,
+    data: calldata,
+  });
+  await publicClient.waitForTransactionReceipt({ hash: txHash });
+  console.log('Personal space created!');
+}
+
+// Look up space ID
+const spaceIdHex = (await publicClient.readContract({
+  address: TESTNET.SPACE_REGISTRY_ADDRESS,
+  abi: SpaceRegistryAbi,
+  functionName: 'addressToSpaceId',
+  args: [walletClient.account.address],
+})) as Hex;
+
+const spaceId = spaceIdHex.slice(2, 34).toLowerCase();
+console.log('Space ID:', spaceId);
+
+// Create and publish an entity
+const { ops, id: entityId } = Graph.createEntity({
+  name: 'Test Entity',
+  description: 'Published to my personal space',
+});
+
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Create test entity',
+  spaceId,
+  ops,
+  author: walletClient.account.address,
+});
+
+const publishTxHash = await walletClient.sendTransaction({
+  account: walletClient.account,
+  to,
+  data: calldata,
+});
+
+await publicClient.waitForTransactionReceipt({ hash: publishTxHash });
+console.log('Edit published successfully!');
+console.log('Entity ID:', entityId);
+console.log('Edit ID:', editId);
+console.log('IPFS CID:', cid);
+```
+
+## Using with smart accounts
+
+Personal spaces work seamlessly with smart accounts (Safe wallets):
+
+```typescript
+import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+// Get your private key from https://www.geobrowser.io/export-wallet
+const privateKey = `0x${privateKeyFromGeoWallet}` as `0x${string}`;
+
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+const smartAccountAddress = smartAccount.account.address;
+
+// Check if space exists
+const hasSpace = await personalSpace.hasSpace({
+  address: smartAccountAddress,
+});
+
+if (!hasSpace) {
+  throw new Error('No personal space found. Create one at https://www.geobrowser.io');
+}
+
+// Publish edit using smart account
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'My Edit',
+  spaceId: 'your-space-id',
+  ops,
+  author: smartAccountAddress,
+});
+
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+```
+
+<Note>
+Smart accounts on testnet have sponsored gas via Pimlico, so you don't need testnet ETH.
+</Note>
+
+## Personal spaces vs DAO spaces
+
+<CardGroup cols={2}>
+  <Card title="Personal spaces" icon="user">
+    - Owned by a single address
+    - No voting required
+    - Immediate publishing
+    - Simpler setup
+    - Good for individual projects
+  </Card>
+  <Card title="DAO spaces" icon="users">
+    - Owned by multiple editors
+    - Voting required for changes
+    - Governance proposals
+    - More complex setup
+    - Good for collaborative projects
+  </Card>
+</CardGroup>
+
+## Testnet requirements
+
+To use personal spaces on testnet:
+
+1. **EOA wallet**: Get testnet ETH from the [faucet](https://faucet.conduit.xyz/geo-test-zc16z3tcvf)
+2. **Smart account**: Gas is sponsored via Pimlico (no testnet ETH needed)
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Publishing edits" icon="cloud-arrow-up" href="/guides/publishing-edits">
+    Learn how to publish edits
+  </Card>
+  <Card title="DAO spaces" icon="users" href="/guides/dao-spaces">
+    Work with collaborative DAO spaces
+  </Card>
+  <Card title="Smart accounts" icon="shield" href="/guides/smart-accounts">
+    Use Geo smart accounts with gas sponsorship
+  </Card>
+</CardGroup>

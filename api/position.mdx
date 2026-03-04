@@ -1,0 +1,225 @@
+---
+title: Position
+description: Utilities for working with fractional indexes for ordering
+---
+
+This module provides utility functions for working with fractional indexes in TypeScript. Fractional indexing allows for efficient ordering and reordering of items without reassigning positions of all items.
+
+## Functions
+
+### generate
+
+Generates a random position with jittering.
+
+```typescript
+function generate(): string
+```
+
+#### Returns
+
+<ResponseField name="result" type="string">
+  A random position string that can be used for fractional indexing
+</ResponseField>
+
+#### Example
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+const position = Position.generate();
+console.log(position); // Example: "a0V"
+```
+
+---
+
+### generateBetween
+
+Generates a position between two existing positions, with jittering to reduce conflicts.
+
+```typescript
+function generateBetween(first: string | null, second: string | null): string
+```
+
+#### Parameters
+
+<ParamField path="first" type="string | null" required>
+  The first position. Pass `null` to generate a position before all existing positions.
+</ParamField>
+
+<ParamField path="second" type="string | null" required>
+  The second position. Pass `null` to generate a position after all existing positions.
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="string">
+  A position string that lexicographically sorts between `first` and `second`
+</ResponseField>
+
+#### Example
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+// Generate a position at the beginning
+const first = Position.generateBetween(null, null);
+
+// Generate a position after the first
+const second = Position.generateBetween(first, null);
+
+// Generate a position between first and second
+const middle = Position.generateBetween(first, second);
+
+console.log(first < middle && middle < second); // true
+```
+
+---
+
+### compare
+
+Compares two positions for sorting. Null positions are always sorted to the bottom.
+
+```typescript
+function compare(a: MaybePosition, b: MaybePosition): number
+```
+
+#### Parameters
+
+<ParamField path="a" type="string | null" required>
+  The first position to compare
+</ParamField>
+
+<ParamField path="b" type="string | null" required>
+  The second position to compare
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="number">
+  Returns:
+  - `0` if positions are equal
+  - `-1` if `a` comes before `b`
+  - `1` if `a` comes after `b`
+  
+  Note: `null` values always sort to the bottom (return `1` when `a` is null, `-1` when `b` is null)
+</ResponseField>
+
+#### Example
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+const pos1 = Position.generate();
+const pos2 = Position.generateBetween(pos1, null);
+
+console.log(Position.compare(pos1, pos2)); // -1 (pos1 comes before pos2)
+console.log(Position.compare(pos2, pos1)); // 1 (pos2 comes after pos1)
+console.log(Position.compare(pos1, null)); // -1 (pos1 comes before null)
+console.log(Position.compare(null, pos1)); // 1 (null goes to bottom)
+```
+
+---
+
+### sort
+
+Sorts an array of positions in ascending order. Null positions are always sorted to the bottom.
+
+```typescript
+function sort(positions: MaybePosition[]): MaybePosition[]
+```
+
+#### Parameters
+
+<ParamField path="positions" type="MaybePosition[]" required>
+  An array of position strings or null values to sort
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="MaybePosition[]">
+  A new sorted array with null values at the end
+</ResponseField>
+
+#### Example
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+const positions = [
+  null,
+  Position.generate(),
+  Position.generate(),
+  null,
+  Position.generate(),
+];
+
+const sorted = Position.sort(positions);
+console.log(sorted);
+// All non-null positions come first in order, then all null values
+```
+
+## Types
+
+### MaybePosition
+
+A type representing an optional position value.
+
+```typescript
+type MaybePosition = string | null
+```
+
+## Usage in the knowledge graph
+
+In the knowledge graph, positions are optional. This module's `sort()` and `compare()` functions handle this by always placing null positions at the bottom of the sort order.
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+// Items without positions (null) appear at the bottom
+const items = [
+  { id: '1', position: 'a0' },
+  { id: '2', position: null },  // No position assigned
+  { id: '3', position: 'a1' },
+  { id: '4', position: null },  // No position assigned
+];
+
+const sorted = items.sort((a, b) => Position.compare(a.position, b.position));
+
+// Result:
+// [{ id: '1', position: 'a0' },
+//  { id: '3', position: 'a1' },
+//  { id: '2', position: null },
+//  { id: '4', position: null }]
+```
+
+## How fractional indexing works
+
+Fractional indexing uses lexicographically ordered strings to represent positions. This allows inserting items between any two existing items without reassigning all positions.
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+// Start with two items
+const first = Position.generateBetween(null, null);  // "a0"
+const second = Position.generateBetween(first, null); // "a1"
+
+// Insert an item between them - no reassignment needed!
+const middle = Position.generateBetween(first, second); // "a0V" (sorts between "a0" and "a1")
+
+// The positions maintain their order:
+console.log([first, middle, second].sort()); // ["a0", "a0V", "a1"]
+```
+
+## Jittering
+
+This module uses jittered fractional indexing to reduce the chance of conflicts when multiple clients generate positions simultaneously. Jittering adds a small random component to generated positions.
+
+```typescript
+import { Position } from '@geoprotocol/geo-sdk';
+
+// Multiple calls may produce different results due to jittering
+const pos1 = Position.generate();
+const pos2 = Position.generate();
+
+console.log(pos1 !== pos2); // Usually true (jittering prevents duplicates)
+```

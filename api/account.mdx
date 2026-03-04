@@ -1,0 +1,139 @@
+---
+title: Account
+description: Utilities for creating and managing account entities in the knowledge graph
+---
+
+The Account module provides utilities for working with account entities in the Geo knowledge graph. Accounts represent Ethereum addresses as entities with properties and relations.
+
+## Functions
+
+### Account.make
+
+Creates an entity representing an Ethereum account with standard properties and relations.
+
+```typescript
+function make(address: string): MakeAccountReturnType
+```
+
+#### Parameters
+
+- `address` (string) - Ethereum address (will be checksummed automatically)
+
+#### Returns
+
+`MakeAccountReturnType` object containing:
+- `accountId` (string) - Base58-encoded UUID representing the account entity
+- `ops` (Op[]) - Array of operations to create the account entity
+
+#### Example
+
+```typescript
+import { Account } from '@geoprotocol/geo-sdk';
+
+const { accountId, ops } = Account.make('0x1234567890123456789012345678901234567890');
+
+console.log(accountId); // 'gw9uTVTnJdhtczyuzBkL3X'
+console.log(ops); // Array of ops to create the account
+```
+
+## Account entity structure
+
+When you create an account using `Account.make()`, it generates an entity with the following structure:
+
+### Properties
+
+- **Address**: The checksummed Ethereum address
+- **Name**: Defaults to the address value
+
+### Relations
+
+- **Types**: Links to the Account type entity
+- **Network**: Links to the Ethereum network entity
+
+### Implementation
+
+The account entity is created with:
+
+```typescript
+{
+  id: accountId, // Generated UUID
+  values: [
+    {
+      property: ADDRESS_PROPERTY,
+      type: 'text',
+      value: checksummedAddress,
+    },
+    {
+      property: NAME_PROPERTY,
+      type: 'text',
+      value: checksummedAddress,
+    },
+  ],
+  relations: [
+    // Types -> Account
+    { fromEntity: accountId, type: TYPES_PROPERTY, toEntity: ACCOUNT_TYPE },
+    // Network -> Ethereum
+    { fromEntity: accountId, type: NETWORK_PROPERTY, toEntity: ETHEREUM },
+  ],
+}
+```
+
+## Types
+
+### MakeAccountReturnType
+
+Return type for the `Account.make()` function.
+
+```typescript
+type MakeAccountReturnType = {
+  accountId: string;
+  ops: Op[];
+};
+```
+
+## System entity IDs
+
+The Account module uses the following system entity IDs:
+
+- `ACCOUNT_TYPE` - The Account type entity ID
+- `ADDRESS_PROPERTY` - Property for storing the Ethereum address
+- `NAME_PROPERTY` - Property for storing the account name
+- `NETWORK_PROPERTY` - Property for network relation
+- `TYPES_PROPERTY` - Property for type relation
+- `ETHEREUM` - The Ethereum network entity ID
+
+## Usage with other modules
+
+The Account module is typically used with other SDK modules to create and publish account entities:
+
+```typescript
+import { Account, Ipfs, getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+// Create account entity
+const { accountId, ops } = Account.make('0x1234...');
+
+// Publish to IPFS
+const { cid } = await Ipfs.publishEdit({
+  ops,
+  spaceId: 'your-space-id',
+});
+
+// Submit transaction onchain
+const smartAccount = await getSmartAccountWalletClient({
+  privateKey: '0x...',
+});
+
+// ... submit transaction with calldata
+```
+
+## Address checksumming
+
+The `Account.make()` function automatically checksums the provided Ethereum address using EIP-55 checksum encoding. This ensures addresses are properly formatted with mixed case.
+
+```typescript
+// Input with lowercase address
+const { ops } = Account.make('0xabcdef1234567890abcdef1234567890abcdef12');
+
+// Address is stored checksummed
+// e.g., '0xAbCdEf1234567890aBcDeF1234567890AbCdEf12'
+```

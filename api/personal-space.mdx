@@ -1,0 +1,148 @@
+---
+title: personalSpace
+description: Functions for creating and publishing to personal spaces
+---
+
+Personal spaces are owned by a single address and don't require voting for governance. The `personalSpace` module provides helper functions for creating and publishing to personal spaces.
+
+## createSpace
+
+Get the target address and calldata for creating a personal space.
+
+This function returns everything needed to submit a transaction that creates a personal space on the Space Registry contract.
+
+```ts
+import { personalSpace, getWalletClient } from "@geoprotocol/geo-sdk";
+
+const walletClient = await getWalletClient({
+  privateKey: addressPrivateKey,
+});
+
+// Get the calldata for creating a personal space
+const { to, calldata } = personalSpace.createSpace();
+
+// Submit the transaction
+const txHash = await walletClient.sendTransaction({
+  account: walletClient.account,
+  to,
+  data: calldata,
+});
+```
+
+### Returns
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the transaction
+</ResponseField>
+
+## hasSpace
+
+Check if an address has a personal space.
+
+```ts
+import { personalSpace } from "@geoprotocol/geo-sdk";
+
+const hasExistingSpace = await personalSpace.hasSpace({
+  address: "0xYourAddress...",
+});
+
+if (!hasExistingSpace) {
+  console.log("No personal space found for this address.");
+}
+```
+
+### Parameters
+
+<ParamField path="address" type="Hex" required>
+  The address to check for a personal space
+</ParamField>
+
+<ParamField path="rpcUrl" type="string">
+  RPC URL to use for the query. Defaults to `TESTNET_RPC_URL`
+</ParamField>
+
+### Returns
+
+<ResponseField name="hasSpace" type="Promise<boolean>" required>
+  Returns `true` if the address has a personal space, `false` otherwise
+</ResponseField>
+
+## publishEdit
+
+Publish an edit to IPFS and get the calldata for submitting it on-chain.
+
+This function:
+1. Validates the spaceId (accepts UUID or 32-char hex string)
+2. Publishes the ops to IPFS using the GRC-20 binary format
+3. Encodes the calldata for the Space Registry's `enter()` function
+
+```ts
+import { personalSpace, Graph, getSmartAccountWalletClient } from "@geoprotocol/geo-sdk";
+
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+const smartAccountAddress = smartAccount.account.address;
+
+// Create an entity
+const { ops, id: entityId } = Graph.createEntity({
+  name: "Test Entity",
+});
+
+// Publish to IPFS and get calldata for on-chain submission
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: "Test Edit",
+  spaceId,
+  ops,
+  author: smartAccountAddress,
+  network: "TESTNET",
+});
+
+// Send transaction via smart account
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+```
+
+### Parameters
+
+<ParamField path="name" type="string" required>
+  Name of the edit (used for IPFS metadata)
+</ParamField>
+
+<ParamField path="spaceId" type="Id | string" required>
+  The space ID (UUID or 32-char hex string)
+</ParamField>
+
+<ParamField path="ops" type="Op[]" required>
+  The ops to include in the edit
+</ParamField>
+
+<ParamField path="author" type="Id | string" required>
+  The author's personal space ID
+</ParamField>
+
+<ParamField path="network" type="Network">
+  Network to use. Defaults to `'TESTNET'`
+</ParamField>
+
+### Returns
+
+<ResponseField name="editId" type="Id" required>
+  The generated edit ID
+</ResponseField>
+
+<ResponseField name="cid" type="string" required>
+  The IPFS CID of the published edit
+</ResponseField>
+
+<ResponseField name="to" type="`0x${string}`" required>
+  The contract address to send the transaction to (Space Registry)
+</ResponseField>
+
+<ResponseField name="calldata" type="`0x${string}`" required>
+  The encoded calldata for the `enter()` function call
+</ResponseField>

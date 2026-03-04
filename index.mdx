@@ -1,97 +1,330 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: Geo SDK Documentation
+description: Build web3 applications on The Graph's Knowledge Graph protocol
+mode: custom
 ---
 
-## Setting up
+<div className="relative overflow-hidden bg-gradient-to-br from-[#1a1230] via-[#2a1a40] to-[#1a1230] dark:from-[#0f1117] dark:via-[#1a1230] dark:to-[#0f1117] py-20">
+  <div className="max-w-6xl mx-auto px-6 lg:px-8">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+      <div className="lg:col-span-7">
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-white mb-6">
+          Build on The Graph's Knowledge Graph
+        </h1>
+        <p className="text-lg sm:text-xl text-gray-300 dark:text-gray-400 max-w-2xl mb-8">
+          A powerful TypeScript SDK for creating entities, properties, types, and relations on The Graph. Publish data to IPFS and manage spaces with full governance support.
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a
+            href="/quickstart"
+            className="inline-flex items-center px-6 py-3 rounded-lg bg-[#b926bb] hover:bg-[#a020a0] text-white font-semibold transition-colors"
+          >
+            Get Started
+            <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </a>
+          <a
+            href="/api/graph"
+            className="inline-flex items-center px-6 py-3 rounded-lg border border-white/30 bg-white/10 hover:bg-white/20 text-white font-semibold transition-colors"
+          >
+            API Reference
+          </a>
+        </div>
+      </div>
+      <div className="lg:col-span-5 hidden lg:block">
+        <div className="relative">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#b926bb] to-[#d5afdd] blur-3xl opacity-30"></div>
+          <div className="relative bg-[#1a1d27] dark:bg-[#1a1d27] border border-[#27272a] dark:border-[#27272a] rounded-2xl p-6">
+            ```typescript
+            import { Graph, Id } from '@geoprotocol/geo-sdk';
 
-Get your documentation site up and running in minutes.
+            // Create an entity
+            const { id, ops } = Graph.createEntity({
+              name: 'Tesla',
+              types: [companyTypeId],
+              values: [{
+                property: websitePropertyId,
+                type: 'text',
+                value: 'https://tesla.com'
+              }]
+            });
+            ```
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="text-center mb-12">
+    <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+      Quick start
+    </h2>
+    <p className="text-base text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">
+      Get up and running with Geo SDK in minutes
+    </p>
+  </div>
 
-## Make it yours
+  <Steps>
+    <Step title="Install the package">
+      Install Geo SDK using your preferred package manager:
 
-Design a docs site that looks great and empowers your users.
+      <CodeGroup>
+      ```bash npm
+      npm install @geoprotocol/geo-sdk
+      ```
+      ```bash yarn
+      yarn add @geoprotocol/geo-sdk
+      ```
+      ```bash pnpm
+      pnpm add @geoprotocol/geo-sdk
+      ```
+      </CodeGroup>
+    </Step>
 
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
-  </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
-  </Card>
+    <Step title="Generate unique IDs">
+      Create globally unique identifiers for entities in The Graph:
+
+      ```typescript
+      import { Id } from '@geoprotocol/geo-sdk';
+
+      const entityId = Id.generate();
+      console.log(entityId); // e.g., "a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6"
+      ```
+    </Step>
+
+    <Step title="Create your first entity">
+      Build entities with properties and types:
+
+      ```typescript
+      import { Graph } from '@geoprotocol/geo-sdk';
+
+      const { id: restaurantId, ops } = Graph.createEntity({
+        name: 'Yum Yum Restaurant',
+        description: 'A fusion cuisine restaurant',
+        types: [restaurantTypeId],
+        values: [{
+          property: websitePropertyId,
+          type: 'text',
+          value: 'https://example.com'
+        }]
+      });
+      ```
+
+      The `ops` array contains operations ready to be published to IPFS.
+    </Step>
+
+    <Step title="Publish to your space">
+      Publish your changes to a personal space:
+
+      ```typescript
+      import { personalSpace } from '@geoprotocol/geo-sdk';
+
+      const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+        name: 'Create restaurant entity',
+        spaceId: 'your-space-id',
+        ops,
+        author: 'your-address',
+        network: 'TESTNET'
+      });
+
+      // Submit the transaction with your wallet
+      const txHash = await walletClient.sendTransaction({
+        to,
+        data: calldata
+      });
+      ```
+    </Step>
+  </Steps>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="text-center mb-12">
+    <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+      Core features
+    </h2>
+    <p className="text-base text-gray-600 dark:text-gray-400">
+      Everything you need to build on The Graph
+    </p>
+  </div>
+
+  <CardGroup cols={2}>
     <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
-  </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
-  </Card>
-</Columns>
+      title="Entity management"
+      icon="cube"
+      href="/concepts/entities"
+    >
+      Create, update, and delete entities with properties, types, and relations in The Graph's Knowledge Graph.
+    </Card>
+    <Card
+      title="IPFS publishing"
+      icon="cloud-arrow-up"
+      href="/api/ipfs"
+    >
+      Automatically encode ops to GRC-20 v2 binary format and publish edits to IPFS with built-in compression.
+    </Card>
+    <Card
+      title="Space management"
+      icon="layer-group"
+      href="/concepts/spaces"
+    >
+      Manage personal and DAO spaces with full governance support including proposals and voting.
+    </Card>
+    <Card
+      title="Smart accounts"
+      icon="wallet"
+      href="/guides/smart-accounts"
+    >
+      Integrate with Pimlico paymaster for gasless transactions using Safe smart accounts.
+    </Card>
+    <Card
+      title="Type safety"
+      icon="shield-check"
+      href="/guides/typed-values"
+    >
+      Comprehensive TypeScript types for all data structures including typed values for text, numbers, dates, and more.
+    </Card>
+    <Card
+      title="ID utilities"
+      icon="fingerprint"
+      href="/api/id"
+    >
+      Generate and validate globally unique identifiers with Base58 encoding utilities.
+    </Card>
+  </CardGroup>
+</div>
 
-## Create beautiful pages
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="mb-12">
+    <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-4">
+      Explore by topic
+    </h2>
+    <p className="text-base text-gray-600 dark:text-gray-400">
+      Deep dive into specific areas of the SDK
+    </p>
+  </div>
 
-Everything you need to create world-class documentation.
+  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <a
+      href="/concepts/spaces"
+      className="group block rounded-2xl border border-gray-200 dark:border-[#27272a] hover:border-[#b926bb] dark:hover:border-[#b926bb] overflow-hidden transition-colors no-underline"
+    >
+      <div className="h-48 bg-gradient-to-br from-[#b926bb]/10 to-[#d5afdd]/10 dark:from-[#b926bb]/20 dark:to-[#d5afdd]/20 flex items-center justify-center overflow-hidden">
+        <svg className="w-24 h-24 text-[#b926bb]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+        </svg>
+      </div>
+      <div className="p-6 bg-white dark:bg-[#1a1d27]">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+          Spaces
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+          Learn how spaces organize knowledge in The Graph and how to create personal and DAO spaces with governance.
+        </p>
+        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#b926bb] dark:group-hover:text-[#b926bb] transition-colors">
+          Learn about spaces
+          <svg className="inline-block ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </span>
+      </div>
+    </a>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+    <a
+      href="/concepts/ops-and-edits"
+      className="group block rounded-2xl border border-gray-200 dark:border-[#27272a] hover:border-[#b926bb] dark:hover:border-[#b926bb] overflow-hidden transition-colors no-underline"
+    >
+      <div className="h-48 bg-gradient-to-br from-[#1a1230]/10 to-[#b926bb]/10 dark:from-[#1a1230]/30 dark:to-[#b926bb]/20 flex items-center justify-center overflow-hidden">
+        <svg className="w-24 h-24 text-[#b926bb]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+        </svg>
+      </div>
+      <div className="p-6 bg-white dark:bg-[#1a1d27]">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+          Ops and edits
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+          Understand how operations and edits work in The Graph, and how they're encoded and published to IPFS.
+        </p>
+        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#b926bb] dark:group-hover:text-[#b926bb] transition-colors">
+          Learn about ops
+          <svg className="inline-block ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </span>
+      </div>
+    </a>
 
-## Need inspiration?
+    <a
+      href="/guides/publishing-edits"
+      className="group block rounded-2xl border border-gray-200 dark:border-[#27272a] hover:border-[#b926bb] dark:hover:border-[#b926bb] overflow-hidden transition-colors no-underline"
+    >
+      <div className="h-48 bg-gradient-to-br from-[#d5afdd]/10 to-[#b926bb]/10 dark:from-[#d5afdd]/20 dark:to-[#b926bb]/20 flex items-center justify-center overflow-hidden">
+        <svg className="w-24 h-24 text-[#b926bb]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+        </svg>
+      </div>
+      <div className="p-6 bg-white dark:bg-[#1a1d27]">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+          Publishing edits
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+          Complete guide to publishing edits to IPFS and submitting transactions on-chain with personal and DAO spaces.
+        </p>
+        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#b926bb] dark:group-hover:text-[#b926bb] transition-colors">
+          Publishing guide
+          <svg className="inline-block ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </span>
+      </div>
+    </a>
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    <a
+      href="/api/graph"
+      className="group block rounded-2xl border border-gray-200 dark:border-[#27272a] hover:border-[#b926bb] dark:hover:border-[#b926bb] overflow-hidden transition-colors no-underline"
+    >
+      <div className="h-48 bg-gradient-to-br from-[#b926bb]/10 to-[#1a1230]/10 dark:from-[#b926bb]/20 dark:to-[#1a1230]/30 flex items-center justify-center overflow-hidden">
+        <svg className="w-24 h-24 text-[#b926bb]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+        </svg>
+      </div>
+      <div className="p-6 bg-white dark:bg-[#1a1d27]">
+        <h3 className="text-base font-semibold text-gray-900 dark:text-white mb-2">
+          Graph API reference
+        </h3>
+        <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
+          Comprehensive API documentation for creating entities, properties, types, relations, and managing your data.
+        </p>
+        <span className="text-sm font-medium text-gray-900 dark:text-gray-100 group-hover:text-[#b926bb] dark:group-hover:text-[#b926bb] transition-colors">
+          View API reference
+          <svg className="inline-block ml-1 w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+          </svg>
+        </span>
+      </div>
+    </a>
+  </div>
+</div>
+
+<div className="mt-16 mb-16 max-w-5xl mx-auto px-6">
+  <div className="rounded-2xl bg-gradient-to-br from-[#b926bb] to-[#d5afdd] p-8 md:p-12 text-center">
+    <h2 className="text-3xl font-bold text-white mb-4">
+      Ready to build?
+    </h2>
+    <p className="text-lg text-white/90 max-w-2xl mx-auto mb-8">
+      Start building on The Graph's Knowledge Graph protocol with Geo SDK today.
+    </p>
+    <a
+      href="/quickstart"
+      className="inline-flex items-center px-6 py-3 rounded-lg bg-white hover:bg-gray-100 text-[#b926bb] font-semibold transition-colors"
+    >
+      Get Started Now
+      <svg className="ml-2 w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+      </svg>
+    </a>
+  </div>
+</div>

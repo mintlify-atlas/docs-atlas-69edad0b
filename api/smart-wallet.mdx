@@ -1,0 +1,144 @@
+---
+title: Smart wallet
+description: Smart wallet utilities for managing Geo accounts with account abstraction
+---
+
+The smart wallet module provides utilities for creating and managing smart wallet clients using account abstraction (ERC-4337) on the Geo network.
+
+## Functions
+
+### getSmartAccountWalletClient
+
+Creates a smart account wallet client for your Geo account with gas sponsorship support.
+
+```typescript
+function getSmartAccountWalletClient(params: GetSmartAccountWalletClientParams): Promise<GeoSmartAccount>
+```
+
+#### Parameters
+
+- `privateKey` (Hex) - Your account's private key. Get it from [geobrowser.io/export-wallet](https://www.geobrowser.io/export-wallet)
+- `rpcUrl` (string, optional) - Custom RPC URL. Defaults to `TESTNET_RPC_URL`
+
+#### Returns
+
+`Promise<GeoSmartAccount>` - A smart account client configured with Safe account abstraction and Pimlico bundler
+
+#### Example
+
+```typescript
+import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+const smartAccountWalletClient = await getSmartAccountWalletClient({
+  privateKey: '0x...',
+  rpcUrl: 'https://rpc-geo-test-zc16z3tcvf.t.conduit.xyz', // optional
+});
+
+// Use the client for transactions
+await smartAccountWalletClient.sendTransaction({
+  to: '0x...',
+  data: '0x...',
+});
+```
+
+<Warning>
+Be careful with your private key. Never commit it to version control or expose it in client-side code.
+</Warning>
+
+### getWalletClient
+
+Creates a standard wallet client (non-smart account) for direct blockchain interactions.
+
+```typescript
+function getWalletClient(params: GetSmartAccountWalletClientParams): Promise<WalletClient>
+```
+
+#### Parameters
+
+- `privateKey` (Hex) - Your account's private key
+- `rpcUrl` (string, optional) - Custom RPC URL. Defaults to `TESTNET_RPC_URL`
+
+#### Returns
+
+`Promise<WalletClient>` - A standard viem wallet client
+
+#### Example
+
+```typescript
+import { getWalletClient } from '@geoprotocol/geo-sdk';
+
+const walletClient = await getWalletClient({
+  privateKey: '0x...',
+});
+
+// Use the client for direct transactions
+await walletClient.sendTransaction({
+  to: '0x...',
+  value: 1000000000000000000n, // 1 ETH
+});
+```
+
+## Constants
+
+### TESTNET_RPC_URL
+
+Default RPC URL for Geo Testnet.
+
+```typescript
+const TESTNET_RPC_URL = 'https://rpc-geo-test-zc16z3tcvf.t.conduit.xyz';
+```
+
+### GEO_TESTNET_SAFE_ADDRESSES
+
+Custom Safe contract addresses for Geo Testnet (chain ID: 19411). These addresses differ from the canonical Safe addresses because the Safe contracts were deployed separately on testnet.
+
+```typescript
+const GEO_TESTNET_SAFE_ADDRESSES = {
+  safeModuleSetupAddress: '0x2dd68b007B46fBe91B9A7c3EDa5A7a1063cB5b47',
+  safe4337ModuleAddress: '0x75cf11467937ce3F2f357CE24ffc3DBF8fD5c226',
+  safeProxyFactoryAddress: '0xd9d2Ba03a7754250FDD71333F444636471CACBC4',
+  safeSingletonAddress: '0x639245e8476E03e789a244f279b5843b9633b2E7',
+  multiSendAddress: '0x7B21BBDBdE8D01Df591fdc2dc0bE9956Dde1e16C',
+  multiSendCallOnlyAddress: '0x32228dDEA8b9A2bd7f2d71A958fF241D79ca5eEC',
+};
+```
+
+<Note>
+On Geo Mainnet (chain ID: 80451), the canonical Safe addresses are used automatically.
+</Note>
+
+## Types
+
+### GetSmartAccountWalletClientParams
+
+Parameters for creating a smart account or wallet client.
+
+```typescript
+type GetSmartAccountWalletClientParams = {
+  privateKey: Hex;
+  rpcUrl?: string;
+};
+```
+
+### GeoSmartAccount
+
+Smart account client type with Safe account abstraction implementation. See [types](/api/types#geosmartaccount) for full definition.
+
+## Implementation details
+
+### Gas sponsorship
+
+The SDK provides a fallback API key for gas sponsorship during the Geo Genesis early access period. This API key is gas-limited and intended for testing.
+
+### Account abstraction
+
+The smart wallet implementation uses:
+- **Safe**: Multi-sig wallet framework (v1.4.1)
+- **ERC-4337**: Account abstraction standard (EntryPoint v0.7)
+- **Pimlico**: Bundler for submitting user operations
+
+### Network configuration
+
+- **Testnet**: Chain ID 19411
+- **Mainnet**: Chain ID 80451
+- **Native currency**: ETH

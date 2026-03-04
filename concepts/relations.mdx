@@ -1,0 +1,445 @@
+---
+title: Relations
+description: Understanding relations and property graphs in The Graph
+---
+
+## What are relations?
+
+Relations describe the **edges** within the graph - the connections between entities. In The Graph, relations are themselves entities that can include details about the relationship.
+
+<Info>
+This model is commonly called a **property graph**, where both nodes (entities) and edges (relations) can have properties.
+</Info>
+
+## Property graph model
+
+Traditional graph databases typically store edges as simple connections. The Graph uses a more powerful property graph model:
+
+```mermaid
+graph LR
+    A[Person: Jane] -->|Likes Relation| B[Restaurant: Yum Yum]
+    C[Relation Entity] -.properties.-> A
+    C -."rating: 5".- C
+    C -."since: 2024-01-15".- C
+    C -."visited: 10 times".- C
+```
+
+<CardGroup cols={2}>
+  <Card title="Rich relationships" icon="link">
+    Relations can have properties like "since", "rating", or "comment"
+  </Card>
+  <Card title="First-class citizens" icon="star">
+    Relations are entities themselves with IDs, types, and metadata
+  </Card>
+</CardGroup>
+
+## Relation structure
+
+Each relation consists of:
+
+- **ID** - Unique identifier for the relation
+- **From entity** - The source entity
+- **To entity** - The target entity
+- **Type** - The relation type (itself a property entity)
+- **Entity** - The relation entity (holds properties about the relation)
+- **Optional metadata** - Space IDs, versions, position
+
+## Creating relations
+
+### Basic relation
+
+Create a simple relation between two entities:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: relationId, ops } = Graph.createRelation({
+  fromEntity: personId,
+  toEntity: restaurantId,
+  type: likesPropertyId,
+});
+```
+
+### Relation with properties
+
+Relations can have their own properties describing the relationship:
+
+```typescript
+const { id: relationId, ops } = Graph.createRelation({
+  fromEntity: personId,
+  toEntity: restaurantId,
+  type: likesPropertyId,
+  entityName: 'Jane likes Yum Yum',
+  entityValues: [
+    {
+      property: ratingPropertyId,
+      type: 'float',
+      value: 5.0,
+    },
+    {
+      property: sincePropertyId,
+      type: 'date',
+      value: '2024-01-15',
+    },
+    {
+      property: commentPropertyId,
+      type: 'text',
+      value: 'Amazing fusion cuisine!',
+    },
+  ],
+});
+```
+
+### Nested relations
+
+Relations can themselves have relations, creating multi-level graphs:
+
+```typescript
+const { id: relationId, ops } = Graph.createRelation({
+  fromEntity: personId,
+  toEntity: restaurantId,
+  type: worksAtPropertyId,
+  entityName: 'Jane works at Yum Yum',
+  entityValues: [
+    {
+      property: rolePropertyId,
+      type: 'text',
+      value: 'Chef',
+    },
+  ],
+  entityRelations: {
+    [startedPropertyId]: {
+      toEntity: dateEntityId,
+    },
+  },
+});
+```
+
+## Creating relations from entities
+
+The most common way to create relations is when creating entities:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: personId, ops } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  relations: {
+    // Single relation
+    [likesPropertyId]: {
+      toEntity: restaurantId,
+    },
+    // Multiple relations of the same type
+    [friendsWithPropertyId]: [
+      {
+        toEntity: person1Id,
+        entityValues: [
+          {
+            property: sincePropertyId,
+            type: 'date',
+            value: '2020-01-01',
+          },
+        ],
+      },
+      {
+        toEntity: person2Id,
+        entityValues: [
+          {
+            property: sincePropertyId,
+            type: 'date',
+            value: '2021-06-15',
+          },
+        ],
+      },
+    ],
+  },
+});
+```
+
+## Relation types
+
+Relation types are created as properties with the RELATION data type:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// Create a relation type
+const { id: likesPropertyId, ops: likesOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Likes',
+  description: 'Indicates that one entity likes another',
+});
+
+// Create a relation type with expected properties
+const { id: worksAtPropertyId, ops: worksOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Works At',
+  description: 'Employment relationship',
+  properties: [rolePropertyId, salaryPropertyId, startDatePropertyId],
+  relationValueTypes: [personTypeId, companyTypeId],
+});
+```
+
+<Accordion title="Relation property parameters">
+  **properties** (optional)
+  - Defines what properties can be set on the relation entity
+  - Example: A "Works At" relation might have "role", "salary", "start date"
+
+  **relationValueTypes** (optional)
+  - Constrains what types of entities can be related
+  - Example: A "Works At" relation might only connect Persons to Companies
+</Accordion>
+
+## Updating relations
+
+You can update relation metadata like position or space references:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops } = Graph.updateRelation({
+  id: relationId,
+  position: newPositionString,
+  toSpace: newSpaceId,
+});
+```
+
+<Note>
+The relation entity's properties (like ratings or comments) are updated using standard entity update operations, since relations are entities.
+</Note>
+
+## Deleting relations
+
+Remove a relation between entities:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops } = Graph.deleteRelation({
+  id: relationId,
+});
+```
+
+## Cross-space relations
+
+Relations can connect entities across different spaces:
+
+```typescript
+const { id: relationId, ops } = Graph.createRelation({
+  fromEntity: entityInSpaceA,
+  toEntity: entityInSpaceB,
+  type: referencesPropertyId,
+  fromSpace: spaceAId,
+  toSpace: spaceBId,
+});
+```
+
+<Info>
+Cross-space relations enable linking knowledge across organizational boundaries while maintaining space independence.
+</Info>
+
+## Versioned relations
+
+Relations can reference specific versions of entities:
+
+```typescript
+const { id: relationId, ops } = Graph.createRelation({
+  fromEntity: documentId,
+  toEntity: authorId,
+  type: authoredByPropertyId,
+  fromVersion: documentVersion1Id,
+  toVersion: authorVersionId,
+});
+```
+
+## Ordered relations
+
+Relations can have positions for ordering:
+
+```typescript
+const { id: relation1Id, ops: ops1 } = Graph.createRelation({
+  fromEntity: playlistId,
+  toEntity: song1Id,
+  type: containsPropertyId,
+  position: position1, // Position strings maintain order
+});
+
+const { id: relation2Id, ops: ops2 } = Graph.createRelation({
+  fromEntity: playlistId,
+  toEntity: song2Id,
+  type: containsPropertyId,
+  position: position2,
+});
+```
+
+<Note>
+Position strings are lexicographically sortable and can be generated using the SDK's position utilities.
+</Note>
+
+## Complete example
+
+Here's a complete example demonstrating the property graph model:
+
+```typescript
+import { Graph, type Op } from '@geoprotocol/geo-sdk';
+
+const ops: Array<Op> = [];
+
+// Create properties for the relation entity
+const { id: ratingPropertyId, ops: ratingOps } = Graph.createProperty({
+  dataType: 'FLOAT',
+  name: 'Rating',
+});
+ops.push(...ratingOps);
+
+const { id: commentPropertyId, ops: commentOps } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Comment',
+});
+ops.push(...commentOps);
+
+const { id: datePropertyId, ops: dateOps } = Graph.createProperty({
+  dataType: 'DATE',
+  name: 'Date',
+});
+ops.push(...dateOps);
+
+// Create the relation type
+const { id: reviewedPropertyId, ops: reviewedOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Reviewed',
+  description: 'A person reviewed a restaurant',
+  properties: [ratingPropertyId, commentPropertyId, datePropertyId],
+  relationValueTypes: [personTypeId, restaurantTypeId],
+});
+ops.push(...reviewedOps);
+
+// Create entities
+const { id: personId, ops: personOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+});
+ops.push(...personOps);
+
+const { id: restaurantId, ops: restaurantOps } = Graph.createEntity({
+  name: 'Yum Yum',
+  types: [restaurantTypeId],
+});
+ops.push(...restaurantOps);
+
+// Create a rich relation with properties
+const { id: reviewId, ops: reviewOps } = Graph.createRelation({
+  fromEntity: personId,
+  toEntity: restaurantId,
+  type: reviewedPropertyId,
+  entityName: "Jane's review of Yum Yum",
+  entityDescription: 'A detailed review',
+  entityValues: [
+    {
+      property: ratingPropertyId,
+      type: 'float',
+      value: 4.5,
+    },
+    {
+      property: commentPropertyId,
+      type: 'text',
+      value: 'Excellent fusion cuisine with great atmosphere!',
+    },
+    {
+      property: datePropertyId,
+      type: 'date',
+      value: '2024-01-15',
+    },
+  ],
+});
+ops.push(...reviewOps);
+
+// Publish all ops together
+```
+
+## Common patterns
+
+### Social graph
+
+```typescript
+// Friendship with properties
+const { id, ops } = Graph.createEntity({
+  name: 'Jane Doe',
+  relations: {
+    [friendsWithPropertyId]: {
+      toEntity: otherPersonId,
+      entityValues: [
+        { property: sincePropertyId, type: 'date', value: '2020-01-01' },
+        { property: closenessPropertyId, type: 'text', value: 'close' },
+      ],
+    },
+  },
+});
+```
+
+### Organizational hierarchy
+
+```typescript
+// Employee reports to manager
+const { id, ops } = Graph.createEntity({
+  name: 'Employee Name',
+  relations: {
+    [reportsToPropertyId]: {
+      toEntity: managerId,
+      entityValues: [
+        { property: startDatePropertyId, type: 'date', value: '2023-06-01' },
+      ],
+    },
+  },
+});
+```
+
+### Content relationships
+
+```typescript
+// Article references another article
+const { id, ops } = Graph.createEntity({
+  name: 'Research Paper',
+  relations: {
+    [citesPropertyId]: [
+      {
+        toEntity: paper1Id,
+        entityValues: [
+          { property: contextPropertyId, type: 'text', value: 'Introduction' },
+        ],
+      },
+      {
+        toEntity: paper2Id,
+        entityValues: [
+          { property: contextPropertyId, type: 'text', value: 'Methods' },
+        ],
+      },
+    ],
+  },
+});
+```
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Use descriptive relation types" icon="tag">
+    Name relation types clearly (e.g., "Works At", "Friends With", "Located In")
+  </Card>
+  <Card title="Add context with properties" icon="info-circle">
+    Use relation entity properties to capture relationship context and metadata
+  </Card>
+  <Card title="Consider bidirectionality" icon="arrows-left-right">
+    Decide if relations should be queried in both directions or just one
+  </Card>
+  <Card title="Use cross-space relations" icon="network-wired">
+    Link entities across spaces to build a connected knowledge graph
+  </Card>
+</CardGroup>
+
+## Related concepts
+
+- [Entities](/concepts/entities) - Nodes connected by relations
+- [Properties](/concepts/properties) - Attributes including relation types
+- [Types](/concepts/types) - Classification for entities and relations
+- [Operations and edits](/concepts/ops-and-edits) - How relations are stored

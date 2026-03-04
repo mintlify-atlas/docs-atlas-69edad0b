@@ -1,0 +1,106 @@
+---
+title: Base58
+description: Utility functions for encoding and decoding Base58 strings
+---
+
+This module provides utility functions for working with Base58 encoded identifiers in TypeScript. Base58 encoding is commonly used to create compact, URL-safe string representations of UUIDs.
+
+## Functions
+
+### encodeBase58
+
+Encodes a hexadecimal string value to Base58 format.
+
+```typescript
+function encodeBase58(val: string): Base58
+```
+
+#### Parameters
+
+<ParamField path="val" type="string" required>
+  Hexadecimal string to encode as Base58
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="Base58">
+  The Base58 encoded string
+</ResponseField>
+
+#### Example
+
+```typescript
+import { encodeBase58 } from '@geoprotocol/geo-sdk';
+import { v4 as uuidv4 } from 'uuid';
+
+const uuid = uuidv4(); // 92539817-7989-4083-ab80-e9c2b2b66669
+const dashesRemoved = uuid.replaceAll(/-/g, ''); // 9253981779894083ab80e9c2b2b66669
+const encoded = encodeBase58(dashesRemoved);
+console.log(encoded); // K51CbDqxW35osbjPo5ZF77
+```
+
+---
+
+### decodeBase58ToUUID
+
+Decodes a Base58 encoded string back to its original UUID format with dashes.
+
+```typescript
+function decodeBase58ToUUID(encoded: string): UUID
+```
+
+#### Parameters
+
+<ParamField path="encoded" type="string" required>
+  Base58 encoded UUID string
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="UUID">
+  The expanded UUID with dashes in the format `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`
+</ResponseField>
+
+#### Throws
+
+Throws an error if the string contains invalid Base58 characters.
+
+#### Example
+
+```typescript
+import { encodeBase58, decodeBase58ToUUID } from '@geoprotocol/geo-sdk';
+
+const uuid = '92539817-7989-4083-ab80-e9c2b2b66669';
+const encoded = encodeBase58(uuid.replaceAll('-', '')); // K51CbDqxW35osbjPo5ZF77
+const decoded = decodeBase58ToUUID(encoded); // 92539817-7989-4083-ab80-e9c2b2b66669
+
+console.log(decoded === uuid); // true
+```
+
+## Types
+
+### Base58
+
+A type alias for Base58 encoded strings.
+
+```typescript
+type Base58 = string
+```
+
+### UUID
+
+A type alias for UUID strings.
+
+```typescript
+type UUID = string
+```
+
+## Constants
+
+### BASE58_ALLOWED_CHARS
+
+The character set used for Base58 encoding, excluding ambiguous characters (0, O, I, l).
+
+```typescript
+const BASE58_ALLOWED_CHARS = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz'
+```

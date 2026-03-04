@@ -1,0 +1,346 @@
+---
+title: Entities
+description: Understanding entities in The Graph - unique identifiers, composition, and semantic meaning
+---
+
+## What are entities?
+
+An **entity** is a unique identifier representing a person, place, idea, concept, or anything else in The Graph. Entities are the fundamental building blocks of the knowledge graph.
+
+<Info>
+Entities are comprised of properties and relations which provide semantic meaning as to what the entity *is*.
+</Info>
+
+## Entity structure
+
+At its core, an entity consists of:
+
+- **Unique ID** - A globally unique identifier (UUID)
+- **Properties** - Key-value pairs describing attributes
+- **Relations** - Connections to other entities
+- **Types** - Classifications defining what the entity represents
+
+### Unique identifiers
+
+Entities throughout The Graph are referenced via globally unique identifiers. The SDK provides APIs for creating these IDs:
+
+```typescript
+import { Id } from '@geoprotocol/geo-sdk';
+
+const newId = Id.generate();
+```
+
+<Note>
+Entity IDs are UUIDs (without dashes) that are globally unique across all spaces in The Graph.
+</Note>
+
+## Creating entities
+
+The SDK provides a high-level API for creating entities with properties, relations, and types:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+// Create a simple entity
+const { id: entityId, ops: createEntityOps } = Graph.createEntity({
+  name: 'Golden Gate Bridge',
+  description: 'A suspension bridge spanning the Golden Gate strait',
+});
+```
+
+### Entity with properties
+
+Entities can have typed properties with values:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: restaurantId, ops } = Graph.createEntity({
+  name: 'Yum Yum',
+  description: 'A restaurant serving fusion cuisine',
+  cover: imageId,
+  types: [restaurantTypeId],
+  values: [
+    {
+      property: websitePropertyId,
+      type: 'text',
+      value: 'https://example.com',
+    },
+    {
+      property: ratingPropertyId,
+      type: 'float',
+      value: 4.5,
+    },
+    {
+      property: locationPropertyId,
+      type: 'point',
+      lon: -122.4194,
+      lat: 37.7749,
+    },
+  ],
+});
+```
+
+### Entity with relations
+
+Entities can have relations to other entities:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: personId, ops } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  values: [
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 42,
+    },
+  ],
+  relations: {
+    [likesPropertyId]: {
+      toEntity: restaurantId,
+    },
+  },
+});
+```
+
+## Entity composition
+
+One of The Graph's most powerful features is that **entity data can be composed from multiple spaces at once**. This enables pluralism and multiple perspectives.
+
+<CardGroup cols={2}>
+  <Card title="Single entity, multiple views" icon="eye">
+    The same entity can have different properties and relations depending on which spaces contribute data
+  </Card>
+  <Card title="Collaborative enrichment" icon="users">
+    Different communities can add their own context to shared entities without conflicts
+  </Card>
+</CardGroup>
+
+### How composition works
+
+```mermaid
+graph TD
+    A[Entity: San Francisco] --> B[Space A: Tourism Data]
+    A --> C[Space B: Historical Data]
+    A --> D[Space C: Business Data]
+    B --> E[Properties: Population, Climate]
+    C --> F[Properties: Founded, Landmarks]
+    D --> G[Properties: GDP, Industries]
+    E --> H[Composed View]
+    F --> H
+    G --> H
+```
+
+<Accordion title="Composition example">
+  Consider a "Restaurant" entity with ID `abc123`:
+
+  **Space A (City Guide)** adds:
+  - Name: "Yum Yum"
+  - Rating: 4.5
+  - Cuisine: "Fusion"
+
+  **Space B (Health Department)** adds:
+  - Health Score: A
+  - Last Inspection: 2024-01-15
+
+  **Space C (Community Reviews)** adds:
+  - User Reviews: [relation to review entities]
+  - Average Price: "$$"
+
+  When querying the entity, you can choose to compose data from:
+  - Only Space A
+  - Spaces A and B
+  - All three spaces
+  - Any combination you trust
+</Accordion>
+
+## Entity metadata
+
+Entities support standard metadata properties:
+
+### Name and description
+
+Every entity can have a name and description:
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  name: 'Empire State Building',
+  description: 'A 102-story Art Deco skyscraper in Midtown Manhattan',
+});
+```
+
+These are stored as properties with language support (defaults to English).
+
+### Cover images
+
+Entities can have cover images:
+
+```typescript
+// First create an image entity
+const { id: imageId, ops: imageOps } = await Graph.createImage({
+  url: 'https://example.com/image.png',
+});
+
+// Then use it as a cover
+const { id: entityId, ops: entityOps } = Graph.createEntity({
+  name: 'My Entity',
+  cover: imageId,
+});
+
+const allOps = [...imageOps, ...entityOps];
+```
+
+### Types
+
+Entities can have one or more types that classify them:
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  name: 'John Doe',
+  types: [personTypeId, authorTypeId, speakerTypeId],
+});
+```
+
+Types define what properties an entity should have. See [Types](/concepts/types) for more details.
+
+## Updating entities
+
+The SDK provides an update API for modifying existing entities:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops } = Graph.updateEntity({
+  id: entityId,
+  name: 'Updated Name',
+  values: [
+    {
+      property: propertyId,
+      type: 'text',
+      value: 'Updated value',
+    },
+  ],
+});
+```
+
+### Unsetting properties
+
+You can remove property values:
+
+```typescript
+import { languages } from '@geoprotocol/grc-20';
+
+const { ops } = Graph.updateEntity({
+  id: entityId,
+  unset: [
+    // Remove all language variants
+    { property: propertyId, language: 'all' },
+    // Remove specific language
+    { property: anotherPropertyId, language: languages.english() },
+  ],
+});
+```
+
+## Deleting entities
+
+To delete an entity, you must specify the space:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops } = Graph.deleteEntity({
+  id: entityId,
+  spaceId: 'your-space-id',
+  network: 'TESTNET',
+});
+```
+
+<Note>
+Deleting an entity only removes it from the specified space. The entity may still exist in other spaces due to composition.
+</Note>
+
+## Complete example
+
+Here's a complete example creating related entities:
+
+```typescript
+import { Graph, type Op } from '@geoprotocol/geo-sdk';
+
+const ops: Array<Op> = [];
+
+// Create properties
+const { id: agePropertyId, ops: ageOps } = Graph.createProperty({
+  dataType: 'INTEGER',
+  name: 'Age',
+});
+ops.push(...ageOps);
+
+const { id: likesPropertyId, ops: likesOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Likes',
+});
+ops.push(...likesOps);
+
+// Create a type
+const { id: personTypeId, ops: personTypeOps } = Graph.createType({
+  name: 'Person',
+  properties: [agePropertyId, likesPropertyId],
+});
+ops.push(...personTypeOps);
+
+// Create a restaurant
+const { id: restaurantId, ops: restaurantOps } = Graph.createEntity({
+  name: 'Yum Yum',
+  description: 'A restaurant serving fusion cuisine',
+  types: [restaurantTypeId],
+});
+ops.push(...restaurantOps);
+
+// Create a person with a relation to the restaurant
+const { id: personId, ops: personOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  values: [
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 42,
+    },
+  ],
+  relations: {
+    [likesPropertyId]: {
+      toEntity: restaurantId,
+    },
+  },
+});
+ops.push(...personOps);
+
+// Now publish all ops together
+```
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Use meaningful names" icon="tag">
+    Give entities clear, descriptive names that explain what they represent
+  </Card>
+  <Card title="Add descriptions" icon="file-text">
+    Provide context with descriptions, especially for complex entities
+  </Card>
+  <Card title="Choose appropriate types" icon="shapes">
+    Use types to classify entities and define their expected properties
+  </Card>
+  <Card title="Group related changes" icon="layer-group">
+    Create multiple entities in a single edit when they're related
+  </Card>
+</CardGroup>
+
+## Related concepts
+
+- [Properties](/concepts/properties) - Attributes and their data types
+- [Types](/concepts/types) - Classification system for entities
+- [Relations](/concepts/relations) - Connections between entities
+- [Operations and edits](/concepts/ops-and-edits) - How entity changes are stored

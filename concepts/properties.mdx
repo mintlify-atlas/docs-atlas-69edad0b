@@ -1,0 +1,432 @@
+---
+title: Properties
+description: Understanding properties and their data types in The Graph
+---
+
+## What are properties?
+
+Properties are attributes that describe entities in The Graph. Each property has a **data type** that determines what kind of values it can hold.
+
+<Info>
+Properties are themselves entities in The Graph, allowing them to have metadata like names, descriptions, and cover images.
+</Info>
+
+## Data types
+
+The Graph supports a rich set of data types for properties:
+
+### Value data types
+
+<CardGroup cols={2}>
+  <Card title="BOOLEAN" icon="toggle-on">
+    True or false values
+  </Card>
+  <Card title="INTEGER" icon="hashtag">
+    Whole numbers (64-bit integers)
+  </Card>
+  <Card title="FLOAT" icon="calculator">
+    Floating-point numbers
+  </Card>
+  <Card title="DECIMAL" icon="coins">
+    Arbitrary precision decimals
+  </Card>
+  <Card title="TEXT" icon="font">
+    String values with language support
+  </Card>
+  <Card title="BYTES" icon="binary">
+    Raw binary data
+  </Card>
+  <Card title="DATE" icon="calendar">
+    ISO 8601 date (YYYY-MM-DD)
+  </Card>
+  <Card title="TIME" icon="clock">
+    ISO 8601 time with timezone
+  </Card>
+  <Card title="DATETIME" icon="calendar-clock">
+    Combined date and time
+  </Card>
+  <Card title="SCHEDULE" icon="repeat">
+    iCalendar RRULE format for recurring events
+  </Card>
+  <Card title="POINT" icon="location-dot">
+    Geographic coordinates (lon/lat/alt)
+  </Card>
+  <Card title="EMBEDDING" icon="vector-square">
+    Vector embeddings for ML/AI
+  </Card>
+</CardGroup>
+
+### Relation data type
+
+The **RELATION** data type is special - it represents connections between entities. Properties with this data type describe edges in the property graph.
+
+<Note>
+Relation properties can have their own properties and metadata, enabling rich property graphs.
+</Note>
+
+## Creating properties
+
+Use the `Graph.createProperty()` function to create properties:
+
+### Simple value property
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: propertyId, ops } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Website',
+  description: 'The URL of the website',
+});
+```
+
+### Numeric property
+
+```typescript
+const { id: agePropertyId, ops } = Graph.createProperty({
+  dataType: 'INTEGER',
+  name: 'Age',
+  description: 'Age in years',
+});
+```
+
+### Relation property
+
+Relation properties can specify allowed property types for the relation entity:
+
+```typescript
+const { id: likesPropertyId, ops } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Likes',
+  description: 'Indicates that one entity likes another',
+  properties: [ratingPropertyId, commentPropertyId],
+  relationValueTypes: [personTypeId, restaurantTypeId],
+});
+```
+
+<Accordion title="Relation property parameters">
+  **properties** (optional)
+  - Array of property IDs that can be set on the relation entity
+  - Example: A "Likes" relation might have "Rating" and "Comment" properties
+
+  **relationValueTypes** (optional)
+  - Array of type IDs that constrain what entities can be related
+  - Example: A "Likes" relation might only connect Persons to Restaurants
+</Accordion>
+
+## Typed values
+
+When setting property values on entities, you use typed value objects:
+
+### Text values
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+import { languages } from '@geoprotocol/grc-20';
+
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hello',
+      language: languages.english(), // optional, defaults to English
+    },
+  ],
+});
+```
+
+### Numeric values
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  values: [
+    // Integer value
+    {
+      property: countPropertyId,
+      type: 'integer',
+      value: 42,
+    },
+    // Float value with unit
+    {
+      property: heightPropertyId,
+      type: 'float',
+      value: 1.75,
+      unit: metersUnitId, // optional
+    },
+  ],
+});
+```
+
+### Boolean values
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: isPublicPropertyId,
+      type: 'bool',
+      value: true,
+    },
+  ],
+});
+```
+
+### Geographic coordinates
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: locationPropertyId,
+      type: 'point',
+      lon: -122.4194,
+      lat: 37.7749,
+      alt: 10.5, // optional altitude
+    },
+  ],
+});
+```
+
+### Date and time values
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  values: [
+    // Date (ISO 8601: YYYY-MM-DD)
+    {
+      property: birthdatePropertyId,
+      type: 'date',
+      value: '2024-01-15',
+    },
+    // Time (ISO 8601 with timezone)
+    {
+      property: openingTimePropertyId,
+      type: 'time',
+      value: '14:30:00Z',
+    },
+    // DateTime (ISO 8601 combined)
+    {
+      property: createdAtPropertyId,
+      type: 'datetime',
+      value: '2024-01-15T14:30:00Z',
+    },
+    // Schedule (iCalendar RRULE)
+    {
+      property: meetingSchedulePropertyId,
+      type: 'schedule',
+      value: 'FREQ=WEEKLY;BYDAY=MO,WE,FR',
+    },
+  ],
+});
+```
+
+<Info>
+**Date/time formats:**
+- `date`: ISO 8601 date format (YYYY-MM-DD), e.g., "2024-01-15"
+- `time`: ISO 8601 time format with timezone (HH:MM:SSZ), e.g., "14:30:00Z"
+- `datetime`: ISO 8601 combined date and time, e.g., "2024-01-15T14:30:00Z"
+- `schedule`: iCalendar RRULE format for recurring events, e.g., "FREQ=WEEKLY;BYDAY=MO,WE,FR"
+</Info>
+
+### Binary data
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: dataPropertyId,
+      type: 'bytes',
+      value: new Uint8Array([1, 2, 3, 4]),
+    },
+  ],
+});
+```
+
+### Vector embeddings
+
+```typescript
+import { EmbeddingSubType } from '@geoprotocol/geo-sdk';
+
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: embeddingPropertyId,
+      type: 'embedding',
+      subType: EmbeddingSubType.FLOAT32,
+      dims: 768,
+      data: new Uint8Array(768 * 4), // 768 floats * 4 bytes each
+    },
+  ],
+});
+```
+
+## Language support
+
+Text properties support multiple languages:
+
+```typescript
+import { languages, languageId } from '@geoprotocol/grc-20';
+
+const { id, ops } = Graph.createEntity({
+  values: [
+    // English name
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hello',
+      language: languages.english(),
+    },
+    // German name (same property, different language)
+    {
+      property: namePropertyId,
+      type: 'text',
+      value: 'Hallo',
+      language: languageId('de'),
+    },
+  ],
+});
+```
+
+### Unsetting language variants
+
+You can remove specific language variants or all languages:
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+import { languages } from '@geoprotocol/grc-20';
+
+const { ops } = Graph.updateEntity({
+  id: entityId,
+  unset: [
+    // Remove all languages
+    { property: propertyId, language: 'all' },
+    // Remove specific language
+    { property: anotherPropertyId, language: languages.english() },
+  ],
+});
+```
+
+## Unit support
+
+Numeric properties can have units:
+
+```typescript
+const { id, ops } = Graph.createEntity({
+  values: [
+    {
+      property: heightPropertyId,
+      type: 'float',
+      value: 1.75,
+      unit: metersUnitId, // Reference to a unit entity
+    },
+    {
+      property: weightPropertyId,
+      type: 'integer',
+      value: 70,
+      unit: kilogramsUnitId,
+    },
+  ],
+});
+```
+
+<Note>
+Units are themselves entities in The Graph, allowing you to define custom unit systems and conversions.
+</Note>
+
+## Complete example
+
+Here's a complete example creating properties and using them:
+
+```typescript
+import { Graph, type Op } from '@geoprotocol/geo-sdk';
+
+const ops: Array<Op> = [];
+
+// Create an age property
+const { id: agePropertyId, ops: ageOps } = Graph.createProperty({
+  dataType: 'INTEGER',
+  name: 'Age',
+  description: 'Age in years',
+});
+ops.push(...ageOps);
+
+// Create a location property
+const { id: locationPropertyId, ops: locationOps } = Graph.createProperty({
+  dataType: 'POINT',
+  name: 'Location',
+  description: 'Geographic coordinates',
+});
+ops.push(...locationOps);
+
+// Create a website property
+const { id: websitePropertyId, ops: websiteOps } = Graph.createProperty({
+  dataType: 'TEXT',
+  name: 'Website',
+  description: 'URL of the website',
+});
+ops.push(...websiteOps);
+
+// Create a type using these properties
+const { id: personTypeId, ops: typeOps } = Graph.createType({
+  name: 'Person',
+  properties: [agePropertyId, locationPropertyId, websitePropertyId],
+});
+ops.push(...typeOps);
+
+// Create an entity with these properties
+const { id: personId, ops: personOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  values: [
+    {
+      property: agePropertyId,
+      type: 'integer',
+      value: 42,
+    },
+    {
+      property: locationPropertyId,
+      type: 'point',
+      lon: -122.4194,
+      lat: 37.7749,
+    },
+    {
+      property: websitePropertyId,
+      type: 'text',
+      value: 'https://example.com',
+    },
+  ],
+});
+ops.push(...personOps);
+```
+
+## Property composition
+
+Like entities, properties benefit from The Graph's compositional model:
+
+- Multiple spaces can contribute property values to the same entity
+- Different spaces might use different properties for similar concepts
+- You choose which spaces to trust when querying property values
+
+## Best practices
+
+<CardGroup cols={2}>
+  <Card title="Choose appropriate types" icon="shapes">
+    Use the most specific data type for your use case (e.g., DATE instead of TEXT for dates)
+  </Card>
+  <Card title="Add descriptions" icon="file-text">
+    Document what each property represents and how it should be used
+  </Card>
+  <Card title="Use units for measurements" icon="ruler">
+    Always specify units for physical measurements to avoid ambiguity
+  </Card>
+  <Card title="Support multiple languages" icon="language">
+    For text properties that may be internationalized, add language variants
+  </Card>
+</CardGroup>
+
+## Related concepts
+
+- [Entities](/concepts/entities) - The objects that have properties
+- [Types](/concepts/types) - Define expected properties for entities
+- [Relations](/concepts/relations) - Special properties connecting entities

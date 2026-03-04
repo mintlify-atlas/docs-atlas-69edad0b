@@ -1,80 +1,442 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Build your first knowledge graph application with Geo SDK
 ---
 
-## Get started in three steps
+# Quickstart
 
-Get your documentation site running locally and make your first customization.
+This guide walks you through creating entities, properties, and types, then publishing them to The Graph using a smart account.
 
-### Step 1: Set up your local environment
+## Prerequisites
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
-    
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+Before starting, make sure you have:
 
-### Step 2: Deploy your changes
+- Installed Geo SDK (see [Installation](/installation))
+- A Geo account with a smart account (create one at [geobrowser.io](https://www.geobrowser.io))
+- Your private key exported from [geobrowser.io/export-wallet](https://www.geobrowser.io/export-wallet)
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+<Warning>
+**Security**: Never commit your private key to version control. Use environment variables or a secrets manager in production.
+</Warning>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+## Complete example
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+Here's a complete example that creates a restaurant entity and publishes it to The Graph:
 
-### Step 3: Go live
+```typescript
+import { createPublicClient, type Hex, http } from 'viem';
+import {
+  Graph,
+  personalSpace,
+  getSmartAccountWalletClient,
+  TESTNET_RPC_URL,
+} from '@geoprotocol/geo-sdk';
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+// IMPORTANT: Never commit this to version control!
+const privateKey = `0x${process.env.GEO_PRIVATE_KEY}` as `0x${string}`;
+
+// Get smart account wallet client (Safe + Pimlico paymaster)
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+const smartAccountAddress = smartAccount.account.address;
+
+// Check if a personal space exists
+const hasExistingSpace = await personalSpace.hasSpace({
+  address: smartAccountAddress,
+});
+
+if (!hasExistingSpace) {
+  throw new Error('No personal space found. Create one at geobrowser.io');
+}
+
+// Create a public client for reading blockchain data
+const publicClient = createPublicClient({
+  transport: http(TESTNET_RPC_URL),
+});
+
+// Look up the space ID for this smart account
+const spaceIdHex = (await publicClient.readContract({
+  address: TESTNET.SPACE_REGISTRY_ADDRESS,
+  abi: SpaceRegistryAbi,
+  functionName: 'addressToSpaceId',
+  args: [smartAccountAddress],
+})) as Hex;
+
+// Convert bytes16 hex to UUID string (without dashes)
+const spaceId = spaceIdHex.slice(2, 34).toLowerCase();
+console.log('Space ID:', spaceId);
+
+// Create an entity
+const { ops, id: entityId } = Graph.createEntity({
+  name: 'Tartine Bakery',
+  description: 'Iconic San Francisco bakery known for sourdough bread',
+});
+console.log('Entity ID:', entityId);
+
+// Publish to IPFS and get calldata for on-chain submission
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Add Tartine Bakery',
+  spaceId,
+  ops,
+  author: smartAccountAddress,
+  network: 'TESTNET',
+});
+
+console.log('IPFS CID:', cid);
+console.log('Edit ID:', editId);
+
+// Send transaction via smart account (gas is sponsored)
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+
+console.log('Transaction hash:', txHash);
+
+// Wait for transaction confirmation
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+
+console.log('Successfully published edit to space', spaceId);
+```
+
+## Step-by-step breakdown
+
+Let's break down each part of the example:
+
+### 1. Set up the wallet client
+
+```typescript
+import { getSmartAccountWalletClient } from '@geoprotocol/geo-sdk';
+
+const privateKey = `0x${process.env.GEO_PRIVATE_KEY}` as `0x${string}`;
+const smartAccount = await getSmartAccountWalletClient({ privateKey });
+```
+
+The smart account client uses Safe (multi-sig wallet) with Pimlico paymaster for sponsored gas during early access.
+
+<Note>
+You can also use a regular EOA wallet with `getWalletClient({ privateKey })`, but you'll need testnet ETH for gas.
+</Note>
+
+### 2. Check for a personal space
+
+```typescript
+import { personalSpace } from '@geoprotocol/geo-sdk';
+
+const hasSpace = await personalSpace.hasSpace({
+  address: smartAccountAddress,
+});
+```
+
+Each address can have one personal space. Create yours at [geobrowser.io](https://www.geobrowser.io).
+
+### 3. Look up the space ID
+
+```typescript
+import { SpaceRegistryAbi } from '@geoprotocol/geo-sdk/abis';
+import { TESTNET } from '@geoprotocol/geo-sdk/contracts';
+
+const spaceIdHex = await publicClient.readContract({
+  address: TESTNET.SPACE_REGISTRY_ADDRESS,
+  abi: SpaceRegistryAbi,
+  functionName: 'addressToSpaceId',
+  args: [smartAccountAddress],
+});
+
+const spaceId = spaceIdHex.slice(2, 34).toLowerCase();
+```
+
+The space registry maps addresses to space IDs. We convert the bytes16 result to a 32-character hex string.
+
+### 4. Create entities with properties
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { ops, id } = Graph.createEntity({
+  name: 'Tartine Bakery',
+  description: 'Iconic San Francisco bakery',
+});
+```
+
+The `Graph.createEntity` function returns:
+- `id` - The unique identifier for the entity
+- `ops` - Array of operations to create the entity
+
+### 5. Create custom properties
+
+Let's add a custom property to our entity:
+
+```typescript
+const { id: websitePropertyId, ops: websitePropertyOps } = Graph.createProperty({
+  name: 'Website',
+  dataType: 'TEXT',
+});
+
+const { ops: restaurantOps, id: restaurantId } = Graph.createEntity({
+  name: 'Tartine Bakery',
+  description: 'Iconic San Francisco bakery',
+  values: [
+    {
+      property: websitePropertyId,
+      type: 'text',
+      value: 'https://tartinebakery.com',
+    },
+  ],
+});
+
+// Combine all ops
+const allOps = [...websitePropertyOps, ...restaurantOps];
+```
+
+### 6. Create types with schemas
+
+Types define schemas for entities:
+
+```typescript
+// Create properties for the type
+const { id: namePropertyId, ops: namePropertyOps } = Graph.createProperty({
+  name: 'Name',
+  dataType: 'TEXT',
+});
+
+const { id: addressPropertyId, ops: addressPropertyOps } = Graph.createProperty({
+  name: 'Address',
+  dataType: 'TEXT',
+});
+
+// Create the type
+const { id: restaurantTypeId, ops: restaurantTypeOps } = Graph.createType({
+  name: 'Restaurant',
+  description: 'A place that serves food',
+  properties: [namePropertyId, addressPropertyId],
+});
+
+// Create an entity with this type
+const { ops: entityOps, id: entityId } = Graph.createEntity({
+  name: 'Tartine Bakery',
+  types: [restaurantTypeId],
+  values: [
+    {
+      property: addressPropertyId,
+      type: 'text',
+      value: '600 Guerrero St, San Francisco, CA 94110',
+    },
+  ],
+});
+
+// Combine all ops
+const allOps = [
+  ...namePropertyOps,
+  ...addressPropertyOps,
+  ...restaurantTypeOps,
+  ...entityOps,
+];
+```
+
+### 7. Publish the edit
+
+```typescript
+const { cid, editId, to, calldata } = await personalSpace.publishEdit({
+  name: 'Add restaurant data',
+  spaceId,
+  ops: allOps,
+  author: smartAccountAddress,
+  network: 'TESTNET',
+});
+```
+
+This function:
+1. Groups ops into an edit with metadata
+2. Encodes the edit into binary format
+3. Publishes to IPFS
+4. Returns the CID and transaction calldata
+
+### 8. Submit the transaction
+
+```typescript
+const txHash = await smartAccount.sendTransaction({
+  to,
+  data: calldata,
+});
+
+const receipt = await publicClient.waitForTransactionReceipt({
+  hash: txHash,
+});
+```
+
+The transaction submits the IPFS CID to the blockchain, making the data permanent and discoverable.
+
+## Working with relations
+
+Relations connect entities together. Here's how to create a "Located In" relation:
+
+```typescript
+// Create a city entity
+const { id: cityId, ops: cityOps } = Graph.createEntity({
+  name: 'San Francisco',
+  description: 'City in California',
+});
+
+// Create a "Located In" property
+const { id: locatedInPropertyId, ops: locatedInPropertyOps } = Graph.createProperty({
+  name: 'Located In',
+  dataType: 'RELATION',
+});
+
+// Create a restaurant with a relation to the city
+const { ops: restaurantOps, id: restaurantId } = Graph.createEntity({
+  name: 'Tartine Bakery',
+  relations: {
+    [locatedInPropertyId]: {
+      toEntity: cityId,
+    },
+  },
+});
+
+const allOps = [...cityOps, ...locatedInPropertyOps, ...restaurantOps];
+```
+
+## Data types reference
+
+Geo SDK supports these value types:
+
+<CodeGroup>
+
+```typescript Text
+{
+  property: propertyId,
+  type: 'text',
+  value: 'Hello World',
+  language: languageId, // optional
+}
+```
+
+```typescript Integer
+{
+  property: propertyId,
+  type: 'integer',
+  value: 42n, // bigint for values > 2^53
+  unit: unitId, // optional
+}
+```
+
+```typescript Float
+{
+  property: propertyId,
+  type: 'float',
+  value: 42.5,
+  unit: unitId, // optional
+}
+```
+
+```typescript Boolean
+{
+  property: propertyId,
+  type: 'boolean',
+  value: true,
+}
+```
+
+```typescript Point (Geographic)
+{
+  property: propertyId,
+  type: 'point',
+  lon: -122.4194,
+  lat: 37.7749,
+  alt: 10.5, // optional altitude
+}
+```
+
+```typescript Date
+{
+  property: propertyId,
+  type: 'date',
+  value: '2024-03-20', // ISO 8601: YYYY-MM-DD
+}
+```
+
+```typescript Time
+{
+  property: propertyId,
+  type: 'time',
+  value: '14:30:00Z', // ISO 8601 with timezone
+}
+```
+
+```typescript Datetime
+{
+  property: propertyId,
+  type: 'datetime',
+  value: '2024-03-20T14:30:00Z', // ISO 8601
+}
+```
+
+```typescript Schedule
+{
+  property: propertyId,
+  type: 'schedule',
+  value: 'FREQ=WEEKLY;BYDAY=MO,WE,FR', // iCalendar RRULE
+}
+```
+
+</CodeGroup>
+
+## Using EOA wallets
+
+If you prefer to use a regular wallet (EOA) instead of a smart account:
+
+```typescript
+import { getWalletClient } from '@geoprotocol/geo-sdk';
+import { privateKeyToAccount } from 'viem/accounts';
+
+const privateKey = '0x...' as `0x${string}`;
+const { address } = privateKeyToAccount(privateKey);
+
+// Get testnet ETH from the faucet:
+// https://faucet.conduit.xyz/geo-test-zc16z3tcvf
+
+const walletClient = await getWalletClient({ privateKey });
+
+// Create a personal space if you don't have one
+const hasSpace = await personalSpace.hasSpace({ address });
+
+if (!hasSpace) {
+  const { to, calldata } = personalSpace.createSpace();
+  
+  const txHash = await walletClient.sendTransaction({
+    account: walletClient.account,
+    to,
+    data: calldata,
+  });
+  
+  await publicClient.waitForTransactionReceipt({ hash: txHash });
+}
+
+// Continue with the same flow as the smart account example
+```
 
 ## Next steps
 
-Now that you have your docs running, explore these key features:
+Now that you've created your first entities, explore these topics:
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="API Reference" icon="code" href="/api/graph">
+    Detailed documentation for all SDK functions
+  </Card>
+  
+  <Card title="Creating data" icon="diagram-project" href="/guides/creating-data">
+    Learn about updating and deleting entities
+  </Card>
+  
+  <Card title="Personal Spaces" icon="user" href="/guides/personal-spaces">
+    Manage your personal knowledge space
+  </Card>
+  
+  <Card title="DAO Spaces" icon="users" href="/guides/dao-spaces">
+    Create collaborative spaces with governance
+  </Card>
 </CardGroup>
-
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>

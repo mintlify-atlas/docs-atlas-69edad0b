@@ -1,0 +1,314 @@
+---
+title: Creating data
+description: Learn how to create properties, types, entities, and relations in The Graph
+---
+
+## Overview
+
+The Geo SDK provides high-level APIs for creating structured data in The Graph. This guide covers how to create properties, types, entities, and relations using the `Graph` module.
+
+<Note>
+All functions return an array of ops (operations) that need to be published to IPFS and submitted on-chain.
+</Note>
+
+## Creating properties
+
+Properties define the attributes that can be attached to entities. Each property has a data type that determines what kind of values it can hold.
+
+### Basic property
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: agePropertyId, ops: createAgePropertyOps } = Graph.createProperty({
+  dataType: 'INTEGER',
+  name: 'Age',
+  description: 'The age of a person', // optional
+});
+```
+
+### Relation property
+
+Relation properties are special properties that define relationships between entities.
+
+```typescript
+const { id: likesPropertyId, ops: createLikesPropertyOps } = Graph.createProperty({
+  dataType: 'RELATION',
+  name: 'Likes',
+  properties: [somePropertyId], // optional: properties on the relation entity
+  relationValueTypes: [someTypeId], // optional: types for the relation entity
+});
+```
+
+### Available data types
+
+<CodeGroup>
+```typescript Value types
+'BOOLEAN'   // true/false values
+'INTEGER'   // 64-bit integers
+'FLOAT'     // floating point numbers
+'DECIMAL'   // arbitrary precision decimals
+'TEXT'      // text strings
+'BYTES'     // binary data
+'POINT'     // geographic coordinates
+'EMBEDDING' // vector embeddings
+```
+
+```typescript Temporal types
+'DATE'      // ISO 8601 date (YYYY-MM-DD)
+'TIME'      // ISO 8601 time with timezone
+'DATETIME'  // ISO 8601 combined date and time
+'SCHEDULE'  // iCalendar RRULE format
+```
+
+```typescript Relation type
+'RELATION'  // relationships between entities
+```
+</CodeGroup>
+
+## Creating types
+
+Types define schemas for entities by specifying which properties they should have.
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: personTypeId, ops: createPersonTypeOps } = Graph.createType({
+  name: 'Person',
+  description: 'A human being',
+  cover: personCoverId, // optional: image entity ID
+  properties: [agePropertyId, likesPropertyId],
+});
+```
+
+## Creating entities
+
+Entities are the core data objects in The Graph. They can have properties, relations, and types.
+
+### Basic entity
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: entityId, ops: createEntityOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  description: 'A person entity',
+  types: [personTypeId],
+});
+```
+
+### Entity with values
+
+```typescript
+const { id: restaurantId, ops: createRestaurantOps } = Graph.createEntity({
+  name: 'Yum Yum',
+  description: 'A restaurant serving fusion cuisine',
+  cover: restaurantCoverId,
+  types: [restaurantTypeId],
+  values: [
+    {
+      property: websitePropertyId,
+      type: 'text',
+      value: 'https://example.com',
+    },
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 42,
+    },
+  ],
+});
+```
+
+### Entity with relations
+
+```typescript
+const { id: personId, ops: createPersonOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  cover: personCoverId,
+  values: [
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 42,
+    },
+  ],
+  relations: {
+    [likesPropertyId]: {
+      toEntity: restaurantId,
+    },
+  },
+});
+```
+
+## Creating relations
+
+Relations can also be created independently to connect existing entities.
+
+```typescript
+import { Graph } from '@geoprotocol/geo-sdk';
+
+const { id: relationId, ops: createRelationOps } = Graph.createRelation({
+  fromEntity: personId,
+  toEntity: restaurantId,
+  type: likesPropertyId,
+  position: 'a0', // optional: for ordering
+});
+```
+
+### Relation with entity data
+
+Relations can have their own entity data, allowing you to add attributes to relationships.
+
+```typescript
+const { id: relationId, ops: createRelationOps } = Graph.createRelation({
+  fromEntity: companyId,
+  toEntity: personId,
+  type: teamMemberPropertyId,
+  entityName: 'Team Member Relationship',
+  entityDescription: 'Describes team membership details',
+  entityValues: [
+    {
+      property: joinDatePropertyId,
+      type: 'date',
+      value: '2024-01-15',
+    },
+    {
+      property: rolePropertyId,
+      type: 'text',
+      value: 'Software Engineer',
+    },
+  ],
+});
+```
+
+## Creating images
+
+Images are special entities that can be used as cover images for other entities.
+
+<Tabs>
+  <Tab title="From URL">
+    ```typescript
+    const { id: imageId, ops: createImageOps } = await Graph.createImage({
+      url: 'https://example.com/image.png',
+      name: 'Restaurant Cover', // optional
+      description: 'Cover image for the restaurant', // optional
+    });
+    ```
+  </Tab>
+  <Tab title="From Blob">
+    ```typescript
+    import fs from 'fs';
+    import path from 'path';
+
+    const blob = new Blob(
+      [fs.readFileSync(path.join(__dirname, 'cover.png'))],
+      { type: 'image/png' }
+    );
+
+    const { id: imageId, ops: createImageOps } = await Graph.createImage({
+      blob,
+      name: 'Restaurant Cover',
+    });
+    ```
+  </Tab>
+</Tabs>
+
+## Complete example
+
+Here's a complete example that creates a property graph with properties, types, entities, and relations:
+
+```typescript
+import { Graph, type Op } from '@geoprotocol/geo-sdk';
+
+const ops: Array<Op> = [];
+
+// Create an age property
+const { id: agePropertyId, ops: createAgePropertyOps } = Graph.createProperty({
+  dataType: 'INTEGER',
+  name: 'Age',
+});
+ops.push(...createAgePropertyOps);
+
+// Create a likes property
+const { id: likesPropertyId, ops: createLikesPropertyOps } =
+  Graph.createProperty({
+    dataType: 'RELATION',
+    name: 'Likes',
+  });
+ops.push(...createLikesPropertyOps);
+
+// Create a person type
+const { id: personTypeId, ops: createPersonTypeOps } = Graph.createType({
+  name: 'Person',
+  cover: personCoverId,
+  properties: [agePropertyId, likesPropertyId],
+});
+ops.push(...createPersonTypeOps);
+
+// Create a restaurant cover image
+const { id: restaurantCoverId, ops: createRestaurantCoverOps } =
+  await Graph.createImage({
+    url: 'https://example.com/image.png',
+  });
+ops.push(...createRestaurantCoverOps);
+
+// Create a restaurant entity with a website property
+const restaurantTypeId = 'A9QizqoXSqjfPUBjLoPJa2';
+const { id: restaurantId, ops: createRestaurantOps } = Graph.createEntity({
+  name: 'Yum Yum',
+  description: 'A restaurant serving fusion cuisine',
+  cover: restaurantCoverId,
+  types: [restaurantTypeId],
+  values: [
+    {
+      property: WEBSITE_PROPERTY,
+      type: 'text',
+      value: 'https://example.com',
+    },
+  ],
+});
+ops.push(...createRestaurantOps);
+
+// Create a person cover image
+const { id: personCoverId, ops: createPersonCoverOps } =
+  await Graph.createImage({
+    url: 'https://example.com/avatar.png',
+  });
+ops.push(...createPersonCoverOps);
+
+// Create a person entity with a likes relation to the restaurant entity
+const { id: personId, ops: createPersonOps } = Graph.createEntity({
+  name: 'Jane Doe',
+  types: [personTypeId],
+  cover: personCoverId,
+  values: [
+    {
+      property: agePropertyId,
+      type: 'float',
+      value: 42,
+    },
+  ],
+  relations: {
+    [likesPropertyId]: {
+      toEntity: restaurantId,
+    },
+  },
+});
+ops.push(...createPersonOps);
+
+// Now publish these ops to IPFS and on-chain
+// See the "Publishing edits" guide for details
+```
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Typed values" icon="hashtag" href="/guides/typed-values">
+    Learn about all supported value types
+  </Card>
+  <Card title="Publishing edits" icon="cloud-arrow-up" href="/guides/publishing-edits">
+    Publish your ops to IPFS and on-chain
+  </Card>
+</CardGroup>

@@ -1,0 +1,126 @@
+---
+title: Id
+description: Globally unique knowledge graph identifiers
+---
+
+The `Id` module provides functionality for generating and validating globally unique knowledge graph identifiers.
+
+## Overview
+
+A globally unique knowledge graph identifier is represented as a UUID v4 **without dashes** (32 hex chars) in its canonical form. For compatibility, UUIDs **with dashes** are also accepted anywhere an `Id` is validated.
+
+## Id type
+
+```typescript
+type Id = string & Brand.Brand<'Id'>;
+```
+
+A branded string type representing a globally unique knowledge graph identifier.
+
+### Validation
+
+The `Id` type is validated using two regex patterns:
+- **Dashless format** (canonical): `/^[0-9a-fA-F]{32}$/`
+- **Dashed format** (compatible): `/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/`
+
+## Generate
+
+```typescript
+Id.generate(): Id
+```
+
+Generates a new globally unique knowledge graph identifier.
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  A new UUID v4 identifier in dashless format (32 hex characters)
+</ResponseField>
+
+### Example
+
+```typescript
+import { Id } from '@geoprotocol/geo-sdk';
+
+const newId = Id.generate();
+console.log(newId); // "a1b2c3d4e5f6789012345678abcdef01"
+```
+
+## Validate
+
+```typescript
+Id(id: string): Id
+```
+
+Validates and wraps a string as an `Id` type.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  A string to validate as an Id. Must be a valid UUID v4 with or without dashes.
+</ParamField>
+
+### Returns
+
+<ResponseField name="id" type="Id" required>
+  The validated Id
+</ResponseField>
+
+### Throws
+
+Throws an error if the provided string is not a valid UUID v4.
+
+### Example
+
+```typescript
+import { Id } from '@geoprotocol/geo-sdk';
+
+// Both formats are accepted
+const id1 = Id('a1b2c3d4e5f6789012345678abcdef01');
+const id2 = Id('a1b2c3d4-e5f6-7890-1234-5678abcdef01');
+
+// Invalid ID will throw an error
+try {
+  const invalid = Id('not-a-valid-id');
+} catch (error) {
+  console.error('Invalid ID');
+}
+```
+
+## isValid
+
+```typescript
+function isValid(id: string): boolean
+```
+
+Checks if a string is a valid knowledge graph identifier.
+
+### Parameters
+
+<ParamField path="id" type="string" required>
+  A string to validate
+</ParamField>
+
+### Returns
+
+<ResponseField name="valid" type="boolean" required>
+  `true` if the string is a valid UUID v4 (with or without dashes), `false` otherwise
+</ResponseField>
+
+### Example
+
+```typescript
+import { Id } from '@geoprotocol/geo-sdk';
+
+if (Id.isValid('a1b2c3d4e5f6789012345678abcdef01')) {
+  console.log('Valid ID');
+}
+
+if (Id.isValid('a1b2c3d4-e5f6-7890-1234-5678abcdef01')) {
+  console.log('Valid ID with dashes');
+}
+
+if (!Id.isValid('invalid')) {
+  console.log('Invalid ID');
+}
+```

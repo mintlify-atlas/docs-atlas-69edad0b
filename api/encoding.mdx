@@ -1,0 +1,126 @@
+---
+title: Encoding
+description: Utilities for encoding and decoding data for The Graph protocol
+---
+
+This module provides encoding utilities used for preparing data to be submitted to The Graph's Knowledge Graph protocol.
+
+## Functions
+
+### getEditCalldata
+
+Retrieves the calldata needed to submit an edit transaction to a space's governance contract.
+
+```typescript
+async function getEditCalldata(params: GetEditCalldataParams): Promise<{ to: `0x${string}`; data: `0x${string}` }>
+```
+
+#### Parameters
+
+<ParamField path="params" type="GetEditCalldataParams" required>
+  An object containing the following properties:
+  
+  <Expandable title="properties">
+    <ParamField path="spaceId" type="string" required>
+      The identifier of the space to submit the edit to
+    </ParamField>
+    
+    <ParamField path="cid" type="string" required>
+      The IPFS Content Identifier (CID) of the published edit
+    </ParamField>
+    
+    <ParamField path="network" type="Network">
+      The network to use. Defaults to `'TESTNET'`. Can be `'TESTNET'` or `'MAINNET'`.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+#### Returns
+
+<ResponseField name="result" type="object">
+  An object containing the transaction details:
+  
+  <Expandable title="properties">
+    <ResponseField name="to" type="`0x${string}`">
+      The contract address to send the transaction to
+    </ResponseField>
+    
+    <ResponseField name="data" type="`0x${string}`">
+      The encoded calldata for the transaction
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+#### Throws
+
+Throws a `GetEditCalldataError` if:
+- The API request fails
+- The response cannot be parsed
+- The space ID is invalid
+
+#### Example
+
+```typescript
+import { getEditCalldata } from '@geoprotocol/geo-sdk';
+import { walletClient } from './wallet'; // Your wallet client
+
+// After publishing an edit to IPFS
+const cid = 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi';
+
+// Get the calldata for the transaction
+const { to, data } = await getEditCalldata({
+  spaceId: 'my-space-id',
+  cid,
+  network: 'TESTNET',
+});
+
+// Submit the transaction using your wallet
+const txHash = await walletClient.sendTransaction({
+  to,
+  data,
+});
+
+console.log('Transaction submitted:', txHash);
+```
+
+## Types
+
+### Network
+
+Represents the network environment.
+
+```typescript
+type Network = 'TESTNET' | 'MAINNET'
+```
+
+### GetEditCalldataParams
+
+Parameters for the `getEditCalldata` function.
+
+```typescript
+type GetEditCalldataParams = {
+  spaceId: string;
+  cid: string;
+  network?: Network;
+}
+```
+
+## Usage with Effect
+
+This module uses the [Effect](https://effect.website/) library's `Micro` module for error handling. The function returns a Promise, but internally uses Effect's error handling patterns.
+
+```typescript
+import { getEditCalldata } from '@geoprotocol/geo-sdk';
+
+try {
+  const calldata = await getEditCalldata({
+    spaceId: 'my-space',
+    cid: 'bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi',
+  });
+  // Use calldata
+} catch (error) {
+  if (error._tag === 'GetEditCalldataError') {
+    console.error('Failed to get calldata:', error.message);
+  }
+}
+```
